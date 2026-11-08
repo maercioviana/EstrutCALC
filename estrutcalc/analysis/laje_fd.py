@@ -32,7 +32,7 @@ def _validar(lx, ly, bordas):
 
 def resolver_laje(lx: float, ly: float, bordas: dict, nu: float = 0.2, n: int = 40) -> ResultadoLaje:
     _validar(lx, ly, bordas)
-    h = min(lx, ly) / n
+    h = max(min(lx, ly) / n, (lx * ly / 2500) ** 0.5)  # limita o sistema denso a ~2500 incógnitas
     nx, ny = max(4, round(lx / h)), max(4, round(ly / h))
     hx, hy = lx / nx, ly / ny
     cx, cy, cxy = 1 / hx**4, 1 / hy**4, 1 / (hx**2 * hy**2)
