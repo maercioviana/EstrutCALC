@@ -50,3 +50,9 @@ Fase 6: Ruling: ft0k padrão = fc0k (conservador); classes só dicotiledôneas C
 Fase 6: Ruling: criado core/desenho_utilizacao.py para o gráfico de aproveitamento; o módulo de aço ainda tem cópia inline (refatorar depois)
 Final: minor (deferred): sem coníferas, madeira laminada colada/MLC com kmod próprio, compressão normal/inclinada, ligações, vigas com instabilidade lateral (flambagem lateral), seção composta, fluência na flecha
 Final: minor (deferred): pip install cryptography feito no ambiente de desenvolvimento só para ler um PDF de pesquisa criptografado (não é dependência do aplicativo)
+Fase 7 (alvenaria NBR 16868): complete (pytest 310 passed, 1 xpassed; build ok; captura docs/captura-alvenaria.png)
+Fase 7: Ruling: edição NBR 16868-1:2020 é a vigente; texto não acessado — confirmado por TCC aberto (UFCG, 2023) que a aplica: fk=0,70fpk (0,85 fppk; 0,60 tijolo), fator 0,80 argamassamento parcial, γm=2,0, estádio III (εa 0,30 %, εs 1 %, bloco 0,8x com fd), bf ≤ 6t, tabela fbk→fpk de blocos de concreto; de memória (etiquetado): R=1−(λ/40)^3, λ ≤ 24, hef, cisalhamento fvk0+0,5σ — o autor confere
+Fase 7: Ruling: fvk0 e limite de fvk são digitados pelo usuário (valores padrão de exemplo) em vez de tabela de memória
+Fase 7: Ruling: parede não armada por tensões (sem tração e σmax ≤ fd); armada por estádio III com armadura concentrada em d
+Final: minor (deferred): grauteamento, abas (flanges), paredes com aberturas, verificação de flexão fora do plano, paredes de alvenaria armada com armadura distribuída, taxas mínimas/máximas de armadura, tração na flexão (ftk), compressão localizada/apoio
+Final: minor (deferred): refatorar o gráfico de aproveitamento do aço para usar core/desenho_utilizacao.py
