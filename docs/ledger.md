@@ -17,3 +17,6 @@ Task 10: complete (build ok, dist/EstrutCALC/EstrutCALC.exe abre e mostra a jane
 Final review: self-review (no subagent dispatched: user pediu tudo em uma sessão e o ambiente restringe subagentes sem pedido) — Review Focus coberto por testes: sem carga, balanço, engaste, seção insuficiente, fck>50, entradas inválidas, arquivo corrompido, UI offscreen
 Final: minor (deferred): ELS-W (fissuração) e flecha com inércia fissurada não implementados; fase 1b (desenho com mouse) pendente
 Final: minor (deferred): fórmulas e coeficientes da NBR 6118:2023/8681 (fct, Ecs, ρmin, ψ2, cisalhamento) escritos de memória; o autor deve conferir
+Fase 1b: complete (pytest 85 passed, 1 xpassed; build ok; captura docs/captura-1b.png)
+Fase 1b: Ruling: arrastar apoios/cargas para mover não implementado (só criar/apagar) — estava fora do escopo do plano 1b — custo: refazer para mover
+Fase 1b: Ruling: ELS-W e flecha com inércia fissurada continuam fora — dependem de fórmulas da norma que não pude conferir — custo: fase própria
