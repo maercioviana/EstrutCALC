@@ -26,6 +26,8 @@ def valor_formatado(c: Check) -> str:
         return f"{r * 1e4:.2f} cm²/m"
     if c.unidade == "N":
         return f"{r / 1e3:.1f} kN"
+    if c.unidade == "N·m":
+        return f"{r / 1e3:.2f} kN·m"
     if c.unidade == "N·m/m":
         return f"{r / 1e3:.2f} kN·m/m"
     if c.unidade == "m":

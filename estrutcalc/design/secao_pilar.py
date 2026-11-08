@@ -58,21 +58,16 @@ def curva_NM(b: float, h: float, barras: list[Barra], concreto: Concreto, aco: A
     t_pivo = prof * (1 - EPS_C2 / EPS_CU)
     grade = np.concatenate([np.linspace(1e-4 * prof, x23, 40, endpoint=False), np.linspace(x23, prof, 70, endpoint=False),
                             prof * (1 + np.geomspace(1e-3, 300, 90))])
-    N, M = [], []
-    for x in grade:
-        if x <= x23:
-            f = EPS_SU * x / (d - x)
-            eps = lambda t: f * (x - t) / x
-        elif x <= prof:
-            eps = lambda t: EPS_CU * (x - t) / x
-        else:
-            eps = lambda t: EPS_C2 * (x - t) / (x - t_pivo)
-        fc = _tensao_concreto(eps(t_c), concreto.fcd) * larg * dt
-        sig_s = np.clip(aco.es * eps(t_bar), -aco.fyd, aco.fyd)
-        fs = sig_s * a_bar
-        N.append(fc.sum() + fs.sum())
-        M.append((fc * (prof / 2 - t_c)).sum() + (fs * (prof / 2 - t_bar)).sum())
-    return np.maximum.accumulate(np.array(N)), np.array(M)
+    # ε(t) = c1(x)·(x − t): c1 é a curvatura do plano de deformações em cada domínio (2, 3-4, 5)
+    c1 = np.where(grade <= x23, EPS_SU / (d - grade),
+                  np.where(grade <= prof, EPS_CU / grade, EPS_C2 / (grade - t_pivo)))
+    eps_c = c1[:, None] * (grade[:, None] - t_c[None, :])
+    eps_s = c1[:, None] * (grade[:, None] - t_bar[None, :])
+    fc = _tensao_concreto(eps_c, concreto.fcd) * larg * dt
+    fs = np.clip(aco.es * eps_s, -aco.fyd, aco.fyd) * a_bar[None, :]
+    N = fc.sum(axis=1) + fs.sum(axis=1)
+    M = (fc * (prof / 2 - t_c)[None, :]).sum(axis=1) + (fs * (prof / 2 - t_bar)[None, :]).sum(axis=1)
+    return np.maximum.accumulate(N), M
 
 
 def momento_resistente(b: float, h: float, barras: list[Barra], concreto: Concreto, aco: Aco,
