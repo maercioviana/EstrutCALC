@@ -2,7 +2,9 @@
 import re
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QAction, QKeySequence, QUndoCommand, QUndoStack
+from dataclasses import replace
+
+from PySide6.QtGui import QAction, QActionGroup, QKeySequence, QUndoCommand, QUndoStack
 from PySide6.QtWidgets import (QComboBox, QDockWidget, QDoubleSpinBox, QFileDialog, QFormLayout,
                                QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox, QScrollArea,
                                QTabWidget, QTextBrowser, QToolBar, QTreeWidget, QTreeWidgetItem, QWidget)
@@ -12,7 +14,7 @@ from estrutcalc.core.calculo import (AVISO, COBRIMENTO_CM, ResultadoCalculo, cal
 from estrutcalc.io.projeto import ErroProjeto, Projeto, abrir, salvar
 from estrutcalc.ui.diagramas import VistaDiagramas
 from estrutcalc.ui.icones import icone
-from estrutcalc.ui.planta import VistaPlanta
+from estrutcalc.ui.planta import FERRAMENTAS, VistaPlanta
 from estrutcalc.ui.resultados import html_erro, html_resultados
 from estrutcalc.ui.temas import COR_ICONE, aplicar_tema
 
@@ -50,6 +52,7 @@ class JanelaPrincipal(QMainWindow):
         self.tema = "claro"
         self.pilha_desfazer = QUndoStack(self)
         self._acoes_icone: list[tuple[QAction, str]] = []
+        self._chave_form = None
 
         self._criar_central()
         self._criar_propriedades()
@@ -67,6 +70,8 @@ class JanelaPrincipal(QMainWindow):
         self.abas = QTabWidget()
         self.vista_planta = VistaPlanta()
         self.vista_diagramas = VistaDiagramas()
+        self.vista_planta.viga_alterada.connect(self._ao_viga_alterada)
+        self.vista_planta.posicao_alterada.connect(lambda x: self.statusBar().showMessage(f"x = {x:g} m"))
         self.abas.addTab(self.vista_planta, "Planta")
         self.abas.addTab(self.vista_diagramas, "Diagramas")
         self.setCentralWidget(self.abas)
@@ -162,9 +167,22 @@ class JanelaPrincipal(QMainWindow):
         refazer = self.pilha_desfazer.createRedoAction(self, "Refazer")
         refazer.setShortcut(QKeySequence("Ctrl+Y"))
         self._acoes_icone += [(desfazer, "desfazer"), (refazer, "refazer")]
-        modelo = A("Editar viga", "viga", None, lambda: self.campo_vaos.setFocus())
-        apoio = A("Apoios", "apoio", None, lambda: self.combo_apoio.setFocus())
-        carga = A("Editar cargas", "carga", None, lambda: self.campo_g.setFocus())
+        rotulos = {"selecionar": ("Selecionar", "selecionar"), "viga": ("Desenhar viga", "viga"),
+                   "articulado": ("Apoio articulado", "apoio"), "engaste": ("Engaste", "engaste"),
+                   "pontual": ("Carga pontual", "pontual"), "distribuida": ("Carga distribuída", "carga"),
+                   "apagar": ("Apagar", "apagar")}
+        self.grupo_ferramentas = QActionGroup(self)
+        self.grupo_ferramentas.setExclusive(True)
+        self.acao_ferramenta = {}
+        for nome in FERRAMENTAS:
+            texto, ic = rotulos[nome]
+            a = A(texto, ic, None, lambda n=nome: self.definir_ferramenta(n))
+            a.setCheckable(True)
+            a.setData(nome)
+            self.grupo_ferramentas.addAction(a)
+            self.acao_ferramenta[nome] = a
+        self.acao_ferramenta["selecionar"].setChecked(True)
+        T = self.acao_ferramenta
         calc = A("Calcular", "calcular", "F5", self.calcular)
         diag = A("Mostrar diagramas", "grafico", None, lambda: self.abas.setCurrentWidget(self.vista_diagramas))
         plan = A("Mostrar planta", "zoom", None, lambda: self.abas.setCurrentWidget(self.vista_planta))
@@ -184,20 +202,48 @@ class JanelaPrincipal(QMainWindow):
 
         menu("Arquivo", [novo, abrir_a, salvar_a, None, sair])
         menu("Editar", [desfazer, refazer])
-        menu("Modelo", [modelo, apoio])
-        menu("Cargas", [carga])
+        menu("Modelo", [T["selecionar"], T["viga"], T["articulado"], T["engaste"], T["apagar"]])
+        menu("Cargas", [T["pontual"], T["distribuida"]])
         menu("Calcular", [calc])
         menu("Resultados", [diag, plan, verif])
         menu("Relatório", [pdf])
         menu("Ver", [claro, escuro])
         menu("Ajuda", [sobre])
-        for nome, acoes in (("Arquivo", [novo, abrir_a, salvar_a]), ("Desenho", [modelo, apoio, carga]),
+        for nome, acoes in (("Arquivo", [novo, abrir_a, salvar_a]), ("Desenho", [T[n] for n in FERRAMENTAS]),
                             ("Cálculo", [calc, pdf]), ("Edição", [desfazer, refazer]), ("Vista", [plan, diag])):
             tb = QToolBar(nome)
             tb.setMovable(True)
             for a in acoes:
                 tb.addAction(a)
             self.addToolBar(tb)
+        opc = QToolBar("Opções da ferramenta")
+        self.campo_valor_desenho = _spin(0, 10000, 10, 2)
+        self.rotulo_unidade_desenho = QLabel(" kN/m ")
+        self.combo_tipo_carga = QComboBox()
+        self.combo_tipo_carga.addItems(["g — permanente", "q — variável"])
+        opc.addWidget(QLabel(" Valor: "))
+        opc.addWidget(self.campo_valor_desenho)
+        opc.addWidget(self.rotulo_unidade_desenho)
+        opc.addWidget(self.combo_tipo_carga)
+        self.addToolBar(opc)
+        self.campo_valor_desenho.valueChanged.connect(self._sincronizar_opcoes_desenho)
+        self.combo_tipo_carga.currentIndexChanged.connect(self._sincronizar_opcoes_desenho)
+        self._sincronizar_opcoes_desenho()
+
+    def _sincronizar_opcoes_desenho(self, *_):
+        self.vista_planta.valor = self.campo_valor_desenho.value()
+        self.vista_planta.tipo_carga = "g" if self.combo_tipo_carga.currentIndex() == 0 else "q"
+
+    def definir_ferramenta(self, nome: str):
+        self.vista_planta.ferramenta = nome
+        self.rotulo_unidade_desenho.setText(" kN " if nome == "pontual" else " kN/m ")
+        self.abas.setCurrentWidget(self.vista_planta)
+
+    def _ao_viga_alterada(self, viga):
+        novo = replace(self.projeto, viga=viga)
+        if novo != self.projeto:
+            self.pilha_desfazer.push(ComandoEditar(self, self.projeto, novo))
+            self.ultimo_resultado = None
 
     def _atualizar_icones(self):
         cor = COR_ICONE[self.tema]
@@ -205,7 +251,12 @@ class JanelaPrincipal(QMainWindow):
             a.setIcon(icone(nome, cor))
 
     # ---------- formulário <-> projeto ----------
-    def ler_formulario(self) -> Projeto:
+    def _chave_geometria(self):
+        return (self.campo_vaos.text().strip(), round(self.campo_balanco.value(), 6), self.combo_apoio.currentText())
+
+    def _viga_do_formulario(self):
+        if self._chave_geometria() == self._chave_form:
+            return self.projeto.viga  # geometria não mexida: preserva apoios e cargas desenhados
         texto = self.campo_vaos.text().strip().replace(",", ".")
         vaos = []
         for t in [t for t in re.split(r"[;\s]+", texto) if t]:
@@ -215,7 +266,14 @@ class JanelaPrincipal(QMainWindow):
                 raise ValueError(f'O vão "{t}" não é um número válido.') from None
         if not vaos:
             raise ValueError("Informe ao menos um vão.")
-        viga = viga_de_vaos(vaos, self.campo_balanco.value(), self.combo_apoio.currentText())
+        nova = viga_de_vaos(vaos, self.campo_balanco.value(), self.combo_apoio.currentText())
+        antiga = self.projeto.viga
+        nova.distribuidas = [c for c in antiga.distribuidas if c.x1 <= nova.comprimento + 1e-9]
+        nova.pontuais = [c for c in antiga.pontuais if c.x <= nova.comprimento + 1e-9]
+        return nova
+
+    def ler_formulario(self) -> Projeto:
+        viga = self._viga_do_formulario()
         b, h = self.campo_b.value() / 100, self.campo_h.value() / 100
         classe = self.combo_classe.currentText()
         secao = {"b": b, "h": h, "d": d_estimado(h, classe), "classe": classe,
@@ -231,8 +289,9 @@ class JanelaPrincipal(QMainWindow):
         xs = sorted(a.x for a in p.viga.apoios)
         self.campo_nome.setText(p.nome)
         self.campo_vaos.setText("; ".join(f"{b - a:g}" for a, b in zip(xs, xs[1:])))
-        self.campo_balanco.setValue(p.viga.comprimento - xs[-1])
-        self.combo_apoio.setCurrentText(min(p.viga.apoios, key=lambda a: a.x).tipo)
+        self.campo_balanco.setValue(p.viga.comprimento - (xs[-1] if xs else 0.0))
+        if xs:
+            self.combo_apoio.setCurrentText(min(p.viga.apoios, key=lambda a: a.x).tipo)
         self.campo_b.setValue(p.secao["b"] * 100)
         self.campo_h.setValue(p.secao["h"] * 100)
         self.combo_classe.setCurrentText(p.secao.get("classe", "II"))
@@ -242,6 +301,7 @@ class JanelaPrincipal(QMainWindow):
         self.rotulo_d.setText(f"{p.secao['d'] * 100:.1f} cm")
         for c in campos:
             c.blockSignals(False)
+        self._chave_form = self._chave_geometria()
 
     def _aplicar(self, p: Projeto):
         self.projeto = p

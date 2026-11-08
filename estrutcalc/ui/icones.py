@@ -17,6 +17,10 @@ _CORPOS = {
     "refazer": '<path d="M15 7l5 5-5 5"/><path d="M20 12H10a6 6 0 000 8h3"/>',
     "tema": '<circle cx="12" cy="12" r="8"/><path d="M12 4v16"/>',
     "grafico": '<path d="M4 20V4"/><path d="M4 20h16"/><path d="M7 16l4-6 3 3 5-7"/>',
+    "selecionar": '<path d="M5 3l14 8-6 2-3 6z"/>',
+    "engaste": '<path d="M8 4v16"/><path d="M8 7l-4 3M8 11l-4 3M8 15l-4 3"/><path d="M8 12h12"/>',
+    "apagar": '<path d="M5 7h14"/><path d="M9 7V4h6v3"/><path d="M7 7l1 13h8l1-13"/>',
+    "pontual": '<path d="M12 3v14"/><path d="M7 12l5 6 5-6"/>',
     "cubo": '<path d="M12 3l8 4v10l-8 4-8-4V7z"/><path d="M12 12l8-5M12 12v9M12 12L4 7"/>',
 }
 
