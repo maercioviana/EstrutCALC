@@ -6,3 +6,7 @@ Task 3: complete (pytest 18 passed)
 Task 4: complete (pytest 21 passed)
 Task 5: complete (pytest 29 passed, 1 xpassed; exemplo do spec bate 7,95 cm²)
 Task 6: complete (pytest 33 passed, 1 xpassed)
+Task 7: complete (pytest 38 passed, 1 xpassed)
+Task 8: Ruling: nova camada estrutcalc/core/calculo.py (projeto_padrao, calcular_projeto) — a UI não pode calcular e o plano não previa o orquestrador — custo se errado: mover uma função
+Task 8: Ruling: ícones desenhados no próprio projeto (SVG simples) em vez de Lucide — sem rede para baixar e evita dúvida de licença (Lucide é ISC, não MIT) — custo: trocar por conjunto de ícones depois
+Task 8: Ruling: fase 1a ignora viga.distribuidas/pontuais do arquivo; carga vem de g e q (kN/m) em todo o comprimento; fissuração (ELS-W) adiada, flecha elástica informativa — custo: itens da seção 11 do spec ficam para fase 1b
