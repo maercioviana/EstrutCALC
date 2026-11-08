@@ -119,33 +119,36 @@ def test_resposta_que_nao_e_json():
 
     threading.Thread(target=servir, daemon=True).start()
     try:
-        with pytest.raises(ErroIngeTrazo, match="resposta"):
+        with pytest.raises(ErroIngeTrazo, match="(?i)resposta"):
             ClienteIngeTrazo(porta=srv.getsockname()[1]).chamar("query_model")
     finally:
         srv.close()
 
 
-def test_faces_orientadas_para_fora():
+def _volume_com_sinal(v, faces):
+    """Teorema da divergência: positivo se as faces estão anti-horárias vistas de fora (polígonos em leque)."""
+    total = 0.0
+    for f in faces:
+        p = v[f]
+        for k in range(1, len(f) - 1):
+            total += np.dot(p[0], np.cross(p[k], p[k + 1])) / 6
+    return total
+
+
+def test_faces_orientadas_para_fora_pilar_retangular():
     e = Elemento3D("c", "pilar", (1, 2, 0), (1, 2, 3), ("ret", 0.4, 0.25))
     v, faces = faces_orientadas(e)
-    centro = v.mean(axis=0)
-    for f in faces:
-        pts = v[f]
-        n = np.cross(pts[1] - pts[0], pts[2] - pts[0])
-        assert np.dot(n, pts.mean(axis=0) - centro) > 0
+    assert _volume_com_sinal(v, faces) == pytest.approx(0.4 * 0.25 * 3)
 
 
-def test_faces_orientadas_perfil_i():
-    e = Elemento3D("b", "barra", (0, 0, 0), (4, 0, 0), ("I", 0.4, 0.2, 0.0125, 0.008))
-    v, faces = faces_orientadas(e)
+def test_faces_orientadas_para_fora_viga_inclinada_e_perfil_i():
+    viga = Elemento3D("v", "viga", (0, 0, 3), (5, 2, 4), ("ret", 0.2, 0.5))
+    v, faces = faces_orientadas(viga)
+    assert _volume_com_sinal(v, faces) == pytest.approx(0.2 * 0.5 * np.linalg.norm((5, 2, 1)))
+    i = Elemento3D("b", "barra", (0, 0, 0), (4, 0, 0), ("I", 0.4, 0.2, 0.0125, 0.008))
+    v, faces = faces_orientadas(i)
     assert len(faces) == 14
-    # soma de áreas com sinal dos lados: a orientação das laterais aponta para fora do eixo do perfil
-    centro_eixo = np.array([2.0, 0.0, 0.0])
-    for f in faces[:12]:
-        pts = v[f]
-        n = np.cross(pts[1] - pts[0], pts[2] - pts[0])
-        radial = pts.mean(axis=0) - np.array([pts.mean(axis=0)[0], 0.0, 0.0])
-        assert np.dot(n, radial) >= -1e-12
+    assert _volume_com_sinal(v, faces) == pytest.approx((2 * 0.2 * 0.0125 + 0.375 * 0.008) * 4)
 
 
 def test_codigo_gerado_executa_com_o_escopo_do_ingetrazo_simulado():
@@ -181,7 +184,7 @@ def test_codigo_gerado_executa_com_o_escopo_do_ingetrazo_simulado():
     nomes = [g.name for g in escopo["groups"]]
     assert "EstrutCALC · antigo" not in nomes and "Engenheiro" in nomes          # substitui só os do EstrutCALC
     novos = [g for g in escopo["groups"] if g.name.startswith("EstrutCALC · ")]
-    assert len(novos) == len(cena) == 4
+    assert len(novos) == len(cena) == 3     # 2 pilares + 1 viga
     assert all(len(g.mesh.faces) == 6 for g in novos)
     assert all(len(f.attrs["color"]) == 4 for g in novos for f in g.mesh.faces)
 
