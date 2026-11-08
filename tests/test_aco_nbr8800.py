@@ -24,7 +24,7 @@ def test_chi_curva_unica():
 def test_cb():
     assert cb_momentos(1.0, 1.0, 1.0, 1.0) == pytest.approx(1.0)
     assert cb_momentos(1.0, 0.75, 1.0, 0.75) == pytest.approx(12.5 / 11)       # carga uniforme biapoiada
-    assert cb_momentos(10.0, 0.0, 0.0, 0.0) == 3.0 or cb_momentos(10.0, 0.0, 0.0, 0.0) <= 3.0
+    assert cb_momentos(10.0, 0.0, 0.0, 0.0) == 3.0      # limitado a 3,0
 
 
 def test_modulos_do_aco():
@@ -32,12 +32,17 @@ def test_modulos_do_aco():
 
 
 def test_fator_q_mesa_compacta_e_esbelta():
-    q = fator_q(perfil(), A36, laminado=False)
+    q = fator_q(perfil(tw=8), A36, laminado=False)   # h/tw = 35 ≤ 1,49·√(E/fy) = 42,1
     assert q["Qs"] == 1.0 and q["Qa"] == 1.0
-    esbelto = fator_q(perfil(d=300, bf=300, tf=6, tw=8), A36, laminado=False)
+    assert fator_q(perfil(), A36, laminado=False)["Qa"] < 1.0   # h/tw = 46,7 > 42,1: alma esbelta na compressão
     kc = 4 / math.sqrt(288 / 8)
-    assert esbelto["Qs"] == pytest.approx(0.90 * 200e9 * kc / (250e6 * 25**2), rel=1e-6)
-    assert esbelto["Qs"] < 1.0
+    # b/t = 25: entre 0,64·√(E·kc/fy) = 14,8 e 1,17·√(E·kc/fy) = 27,0 -> faixa intermediária
+    medio = fator_q(perfil(d=300, bf=300, tf=6, tw=8), A36, laminado=False)
+    assert medio["Qs"] == pytest.approx(1.415 - 0.65 * 25 * math.sqrt(250e6 / (kc * 200e9)), rel=1e-9)
+    # b/t = 33,3 > 27,0 -> mesa esbelta
+    esbelto = fator_q(perfil(d=300, bf=400, tf=6, tw=8), A36, laminado=False)
+    assert esbelto["Qs"] == pytest.approx(0.90 * 200e9 * kc / (250e6 * (200 / 6) ** 2), rel=1e-9)
+    assert esbelto["Qs"] < medio["Qs"] < 1.0
 
 
 def test_tracao_escoamento_e_ruptura():
@@ -49,15 +54,15 @@ def test_tracao_escoamento_e_ruptura():
 
 
 def test_compressao_pilar_curto_e_longo():
-    p = perfil()
+    p = perfil(tw=8)
     curto = resistencia_compressao(p, A36, False, 0.1, 0.1, 0.1)
-    assert curto["N_rd"] == pytest.approx(4680e-6 * 250e6 / 1.10, rel=1e-3)
+    assert curto["N_rd"] == pytest.approx(5240e-6 * 250e6 / 1.10, rel=1e-3)
     longo = resistencia_compressao(p, A36, False, 4.0, 4.0, 4.0)
     ney = math.pi**2 * 200e9 * p.Iy / 16.0
     assert longo["Ne"] <= ney * (1 + 1e-9)
-    l0 = math.sqrt(4680e-6 * 250e6 / longo["Ne"])
+    l0 = math.sqrt(5240e-6 * 250e6 / longo["Ne"])
     assert longo["lambda0"] == pytest.approx(l0)
-    assert longo["N_rd"] == pytest.approx(chi(l0) * 4680e-6 * 250e6 / 1.10)
+    assert longo["N_rd"] == pytest.approx(chi(l0) * 5240e-6 * 250e6 / 1.10)
     assert longo["N_rd"] < curto["N_rd"]
 
 
@@ -77,7 +82,7 @@ def test_flt_continuidade_em_lp_e_lr_e_queda_com_lb():
     assert mp2 == pytest.approx(mp_, rel=2e-3)
     ma = momento_x(p, A36, False, Lb=lr * 0.9999, cb=1.0)["mn_flt"]
     mb = momento_x(p, A36, False, Lb=lr * 1.0001, cb=1.0)["mn_flt"]
-    assert mb == pytest.approx(ma, rel=2e-3)    # Mcr(λr) = Mr: valida λr e Mcr juntos
+    assert mb == pytest.approx(ma, rel=1e-2)    # Mcr(λr) ≈ Mr (a norma usa a constante aproximada 0,039)
     valores = [momento_x(p, A36, False, Lb=L, cb=1.0)["M_rd"] for L in (1.0, 2.0, 3.0, 5.0, 8.0)]
     assert all(a >= b for a, b in zip(valores, valores[1:]))
 
