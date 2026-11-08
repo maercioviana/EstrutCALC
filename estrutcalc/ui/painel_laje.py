@@ -73,7 +73,7 @@ class PainelLaje(QWidget):
         botao = QPushButton("Calcular laje")
         botao.clicked.connect(self.calcular_pedido.emit)
         f.addRow(botao)
-        self.canvas = FigureCanvasQTAgg(Figure(figsize=(9, 3.2), tight_layout=True))
+        self.canvas = FigureCanvasQTAgg(Figure(figsize=(9, 3.2), layout="constrained"))
 
         divisor = QSplitter()
         divisor.addWidget(form_w)
@@ -124,7 +124,7 @@ class PainelLaje(QWidget):
             kw = dict(vmin=-lim, vmax=lim) if mapa == "RdBu_r" else {}
             cs = ax.contourf(u.x, u.y, z, 14, cmap=mapa, **kw)
             fig.colorbar(cs, ax=ax, shrink=0.8)
-            ax.set_title(titulo, fontsize=9)
+            ax.set_title(titulo, fontsize=8)
             ax.set_aspect("equal")
             ax.set_xlabel("x (m)")
             if k == 1:
