@@ -46,3 +46,9 @@ def test_fck_70_usa_lambda_075():
 def test_dimensoes_invalidas(b, h, d):
     with pytest.raises(ValueError):
         dimensionar_flexao(100e3, b, h, d, Concreto(25), Aco())
+
+
+def test_fator_as_min_reduz_armadura_minima():
+    c1 = dimensionar_flexao(0.0, 1.0, 0.12, 0.105, Concreto(25), Aco())
+    c2 = dimensionar_flexao(0.0, 1.0, 0.12, 0.105, Concreto(25), Aco(), fator_as_min=0.67)
+    assert por_nome(c2, "mínima").resultado == pytest.approx(0.67 * por_nome(c1, "mínima").resultado)

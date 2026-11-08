@@ -25,7 +25,7 @@ def rho_min(fck_MPa: float) -> float:
 
 
 def dimensionar_flexao(md: float, b: float, h: float, d: float,
-                       concreto: Concreto, aco: Aco) -> list[Check]:
+                       concreto: Concreto, aco: Aco, fator_as_min: float = 1.0) -> list[Check]:
     if b <= 0 or h <= 0 or d <= 0:
         raise ValueError("As dimensões b, h e d devem ser maiores que zero.")
     if d >= h:
@@ -38,7 +38,7 @@ def dimensionar_flexao(md: float, b: float, h: float, d: float,
               Check("σcd (tensão no concreto)", "σcd = αc·ηcc·fcd", {"αc": c.alpha_c, "ηcc": c.eta_cc,
                                                                     "fcd [MPa]": to_MPa(c.fcd)},
                     to_MPa(c.sigma_cd), "MPa", item)]
-    a_min = rho_min(c.fck_MPa) * b * h
+    a_min = fator_as_min * rho_min(c.fck_MPa) * b * h
     disc = d * d - 2 * md / (b * c.sigma_cd)
     lim = 0.45 if c.fck_MPa <= 50 else 0.35
     insuficiente = Check("Limite x/d", "x/d ≤ %.2f" % lim, {"Md [kN·m]": md / 1e3}, float("nan"), "",
