@@ -40,7 +40,7 @@ def viga_de_vaos(vaos: list[float], balanco: float, apoio_inicial: str, ei: floa
 
 def projeto_padrao() -> Projeto:
     viga = viga_de_vaos([5.0], 0.0, "articulado")
-    secao = {"b": 0.20, "h": 0.50, "d": 0.50 - 0.015 - 0.025, "classe": "II", "cobrimento": 0.03}
+    secao = {"b": 0.20, "h": 0.50, "d": d_estimado(0.50, "II"), "classe": "II", "cobrimento": 0.03}
     return Projeto("Projeto 1", viga, secao, 25.0, "CA-50", 10e3, 5e3)
 
 
