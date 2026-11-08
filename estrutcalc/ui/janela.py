@@ -24,6 +24,8 @@ from estrutcalc.core.parede_alvenaria import ParedeAlvenaria
 from estrutcalc.core import cena3d
 from estrutcalc.io import dxf as io_dxf, ifc as io_ifc
 from estrutcalc.bridge import ingetrazo as ponte
+from estrutcalc.core import caixas as caixas_mod
+from estrutcalc.core.descida_cargas import ParametrosCargas, ResultadoCargas, descer_cargas
 from estrutcalc.core.calculo_madeira import ResultadoMadeira, calcular_barra_madeira
 from estrutcalc.core.calculo_aco import ResultadoAco, calcular_barra_aco
 from estrutcalc.io.projeto import ErroProjeto, Projeto, abrir, salvar
@@ -37,7 +39,7 @@ from estrutcalc.ui.painel_madeira import PainelMadeira
 from estrutcalc.ui.painel_pilar import PainelPilar
 from estrutcalc.ui.painel_portico import PainelPortico
 from estrutcalc.ui.planta import FERRAMENTAS, VistaPlanta
-from estrutcalc.ui.resultados import html_erro, html_resultados
+from estrutcalc.ui.resultados import html_cargas, html_erro, html_resultados
 from estrutcalc.ui.temas import COR_ICONE, aplicar_tema
 
 
@@ -78,6 +80,7 @@ class JanelaPrincipal(QMainWindow):
         self.ultimo_resultado_alvenaria: ResultadoAlvenaria | None = None
         self.cena: list = []
         self.cliente_ingetrazo = ponte.ClienteIngeTrazo()
+        self.resultado_cargas: ResultadoCargas | None = None
         self.caminho_atual: str | None = None
         self.tema = "claro"
         self.pilha_desfazer = QUndoStack(self)
@@ -134,6 +137,9 @@ class JanelaPrincipal(QMainWindow):
         self.painel_3d.ler_ingetrazo_pedido.connect(self.ler_do_ingetrazo)
         self.painel_3d.capturar_ingetrazo_pedido.connect(self.capturar_ingetrazo)
         self.painel_3d.desfazer_ingetrazo_pedido.connect(self.desfazer_ingetrazo)
+        self.painel_3d.calcular_cargas_pedido.connect(self.calcular_descida_cargas)
+        self.painel_3d.enviar_viga_pedido.connect(self.enviar_viga_ao_modulo)
+        self.painel_3d.enviar_pilar_pedido.connect(self.enviar_pilar_ao_modulo)
         self.abas.addTab(self.painel_3d, "3D")
         self.setCentralWidget(self.abas)
 
@@ -659,8 +665,69 @@ class JanelaPrincipal(QMainWindow):
             self.mostrar_erro(str(e))
             return
         grupos = [g for g in grupos if not g.nome.startswith(ponte.PREFIXO)]
-        avisos = [] if grupos else ["O modelo do IngeTrazo não tem grupos com geometria (além dos enviados pelo EstrutCALC)."]
-        self._definir_cena(ponte.elementos_de_grupos(grupos), avisos)
+        caixas, avisos = caixas_mod.caixas_de_grupos(grupos)
+        if not grupos:
+            avisos.append("O modelo do IngeTrazo não tem grupos com geometria (além dos enviados pelo EstrutCALC).")
+        elif not caixas:
+            avisos.append("Nenhum grupo foi reconhecido: nomeie os grupos ou as camadas com pilar, viga, laje ou parede.")
+        self._definir_cena([caixas_mod.elemento_de_caixa(c) for c in caixas], avisos)
+
+    # ---------- descida de cargas ----------
+    def calcular_descida_cargas(self):
+        self.resultado_cargas = None
+        caixas = [caixas_mod.caixa_de_elemento(e) for e in self.cena
+                  if e.categoria in ("pilar", "viga", "laje", "parede")]
+        if not caixas:
+            self.mostrar_erro("A cena não tem pilares, vigas, lajes ou paredes: monte a cena do projeto, importe um IFC "
+                              "ou leia o modelo do IngeTrazo (nomeando grupos ou camadas) antes de calcular as cargas.")
+            return
+        p3 = self.painel_3d
+        par = ParametrosCargas(p3.campo_gamma_c.value(), p3.campo_gamma_alv.value(), p3.campo_g_adic.value(),
+                               p3.campo_q_laje.value(), p3.campo_tol.value())
+        r = descer_cargas(caixas, par)
+        self.resultado_cargas = r
+        p3.combo_viga_cargas.clear()
+        p3.combo_viga_cargas.addItems([v.nome for v in r.vigas])
+        p3.combo_pilar_cargas.clear()
+        p3.combo_pilar_cargas.addItems([x.nome for x in r.pilares])
+        self.painel_resultados.setHtml(html_cargas(r))
+        self.statusBar().showMessage("Descida de cargas calculada.", 4000)
+
+    def enviar_viga_ao_modulo(self, nome: str):
+        v = next((v for v in (self.resultado_cargas.vigas if self.resultado_cargas else []) if v.nome == nome), None)
+        if v is None:
+            self.mostrar_erro("Viga não encontrada: calcule a descida de cargas e escolha uma viga da lista.")
+            return
+        posicoes = sorted(u for _, u in v.apoios)
+        vaos = [b - a for a, b in zip(posicoes, posicoes[1:])]
+        self.campo_vaos.setText("; ".join(f"{x:g}" for x in vaos))
+        self.campo_balanco.setValue(0.0)
+        self.campo_g.setValue(round(v.g_linear, 2))
+        self.campo_q.setValue(round(v.q_linear, 2))
+        self.campo_b.setValue(round(v.secao[0] * 100, 1))
+        self.campo_h.setValue(round(v.secao[1] * 100, 1))
+        self._confirmar_edicao()
+        self.abas.setCurrentWidget(self.vista_planta)
+        self.statusBar().showMessage(f"Viga {nome} enviada ao módulo Viga (cargas características equivalentes "
+                                     "uniformes, com peso próprio).", 8000)
+
+    def enviar_pilar_ao_modulo(self, nome: str):
+        x = next((x for x in (self.resultado_cargas.pilares if self.resultado_cargas else []) if x.nome == nome), None)
+        if x is None:
+            self.mostrar_erro("Pilar não encontrado: calcule a descida de cargas e escolha um pilar da lista.")
+            return
+        pp = self.painel_pilar
+        b, h = sorted((x.secao[0] * 100, x.secao[1] * 100))
+        pp.campo_nome.setText(nome)
+        pp.campo_b.setValue(b)
+        pp.campo_h.setValue(h)
+        pp.campo_le_h.setValue(max(x.altura, 0.1))
+        pp.campo_le_b.setValue(max(x.altura, 0.1))
+        pp.campo_nk.setValue(round(x.ng + x.nq, 1))
+        for campo in (pp.campo_ma_h, pp.campo_mb_h, pp.campo_ma_b, pp.campo_mb_b):
+            campo.setValue(0.0)
+        self.abas.setCurrentWidget(pp)
+        self.statusBar().showMessage(f"Pilar {nome} enviado ao módulo Pilar (Nk = g + q; momentos zerados).", 8000)
 
     def capturar_ingetrazo(self):
         try:

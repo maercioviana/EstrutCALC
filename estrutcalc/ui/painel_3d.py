@@ -5,7 +5,7 @@ from matplotlib.figure import Figure
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QGroupBox, QLabel, QPushButton,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QGroupBox, QLabel, QPushButton,
                                QSplitter, QVBoxLayout, QWidget)
 
 from estrutcalc.core.cena3d import malha
@@ -26,6 +26,9 @@ class Painel3D(QWidget):
     capturar_ingetrazo_pedido = Signal()
     desfazer_ingetrazo_pedido = Signal()
     testar_ingetrazo_pedido = Signal()
+    calcular_cargas_pedido = Signal()
+    enviar_viga_pedido = Signal(str)
+    enviar_pilar_pedido = Signal(str)
 
     def __init__(self):
         super().__init__()
@@ -72,6 +75,39 @@ class Painel3D(QWidget):
             b = QPushButton(rotulo)
             b.clicked.connect(lambda _=False, s=sinal: s.emit())
             form_ing.addRow(b)
+        caixa_cargas = QGroupBox("Descida de cargas (pela cena: pilar, viga, laje, parede)")
+        form_c = QFormLayout(caixa_cargas)
+
+        def _spin(minimo, maximo, valor, casas=2):
+            s = QDoubleSpinBox()
+            s.setRange(minimo, maximo)
+            s.setDecimals(casas)
+            s.setValue(valor)
+            return s
+
+        self.campo_gamma_c = _spin(1, 40, 25.0, 1)
+        self.campo_gamma_alv = _spin(1, 30, 14.0, 1)
+        self.campo_g_adic = _spin(0, 20, 1.5)
+        self.campo_q_laje = _spin(0, 20, 2.0)
+        self.campo_tol = _spin(0.01, 1.0, 0.10)
+        form_c.addRow("γ concreto (kN/m³)", self.campo_gamma_c)
+        form_c.addRow("γ alvenaria (kN/m³)", self.campo_gamma_alv)
+        form_c.addRow("g adicional das lajes (kN/m²)", self.campo_g_adic)
+        form_c.addRow("q das lajes (kN/m²)", self.campo_q_laje)
+        form_c.addRow("Tolerância de contato (m)", self.campo_tol)
+        b_cargas = QPushButton("Calcular descida de cargas")
+        b_cargas.clicked.connect(self.calcular_cargas_pedido.emit)
+        form_c.addRow(b_cargas)
+        self.combo_viga_cargas = QComboBox()
+        self.combo_pilar_cargas = QComboBox()
+        b_viga = QPushButton("Enviar esta viga ao módulo Viga")
+        b_viga.clicked.connect(lambda: self.enviar_viga_pedido.emit(self.combo_viga_cargas.currentText()))
+        b_pilar = QPushButton("Enviar este pilar ao módulo Pilar")
+        b_pilar.clicked.connect(lambda: self.enviar_pilar_pedido.emit(self.combo_pilar_cargas.currentText()))
+        form_c.addRow(self.combo_viga_cargas)
+        form_c.addRow(b_viga)
+        form_c.addRow(self.combo_pilar_cargas)
+        form_c.addRow(b_pilar)
         self.rotulo_imagem = QLabel()
         self.rotulo_imagem.setAlignment(Qt.AlignmentFlag.AlignCenter)
         form_ing.addRow(self.rotulo_imagem)
@@ -83,6 +119,7 @@ class Painel3D(QWidget):
         col.addWidget(caixa_modulos)
         col.addWidget(caixa_io)
         col.addWidget(caixa_ing)
+        col.addWidget(caixa_cargas)
         col.addWidget(self.rotulo_info)
         col.addStretch(1)
         self.canvas = FigureCanvasQTAgg(Figure(figsize=(7, 6)))
