@@ -124,11 +124,15 @@ def calcular_pilar(p: Pilar) -> ResultadoPilarCalc:
 
     escolhido = None
     if cands and avaliar(cands[-1])[0] <= 1.0:
-        for c in cands:
-            soma, bs, mrd = avaliar(c)
-            if soma <= 1.0:
-                escolhido = (c, soma, bs, mrd)
-                break
+        lo, hi = 0, len(cands) - 1  # candidatos ordenados por área: busca binária da menor que passa
+        while lo < hi:
+            meio = (lo + hi) // 2
+            if avaliar(cands[meio])[0] <= 1.0:
+                hi = meio
+            else:
+                lo = meio + 1
+        soma, bs, mrd = avaliar(cands[lo])
+        escolhido = (cands[lo], soma, bs, mrd)
     grupo_as = [Check("Armadura mínima As,min", "As,min = máx(0,15·Nd/fyd; 0,4 %·Ac)", {"Nd [kN]": nd / 1e3},
                       as_min, "m²", f"{ITEM} 17.3.5.3.1"),
                 Check("Armadura máxima As,max", "As,max = 8 %·Ac", {"Ac [cm²]": ac * 1e4}, 0.08 * ac, "m²",
