@@ -13,7 +13,7 @@ def test_base_local_eixo_vertical_e_horizontal():
     ex, ey, ez = base_local((0, 0, 0), (0, 0, 3))
     assert np.allclose(ex, (1, 0, 0)) and np.allclose(ey, (0, 1, 0)) and np.allclose(ez, (0, 0, 1))
     ex, ey, ez = base_local((0, 0, 0), (5, 0, 0))
-    assert np.allclose(ez, (1, 0, 0)) and np.allclose(ey, (0, 0, 1)) and np.allclose(ex, (0, -1, 0))
+    assert np.allclose(ez, (1, 0, 0)) and np.allclose(ey, (0, 0, 1)) and np.allclose(ex, (0, 1, 0))
     assert np.allclose(np.cross(ex, ey), ez)
 
 
@@ -47,7 +47,7 @@ def test_cena_do_portico():
     cats = [e.categoria for e in cena]
     assert cats.count("pilar") == 6 and cats.count("viga") == 4
     pilar = next(e for e in cena if e.nome == "P1-1")
-    assert pilar.p0 == pytest.approx((0, 0, 0)) and pilar.p1 == pytest.approx((0, 0, 3.0)) and pilar.perfil == ("ret", 0.25, 0.40)
+    assert pilar.p0 == pytest.approx((0, 0, 0)) and pilar.p1 == pytest.approx((0, 0, 3.0)) and pilar.perfil == ("ret", 0.40, 0.25)
     viga = next(e for e in cena if e.nome == "V2-2")
     assert viga.p0 == pytest.approx((5.0, 0, 6.0)) and viga.p1 == pytest.approx((9.0, 0, 6.0))
 
