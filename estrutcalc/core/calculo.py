@@ -2,7 +2,7 @@
 from dataclasses import dataclass, field
 
 from estrutcalc.analysis.solver1d import Resultado1D, resolver
-from estrutcalc.core.viga import Apoio, CargaDistribuida, Viga
+from estrutcalc.core.viga import Apoio, CargaDistribuida, CargaPontual, Viga
 from estrutcalc.design.check import Check
 from estrutcalc.design.cisalhamento import dimensionar_cisalhamento
 from estrutcalc.design.combinacoes import combinar_ELS_quase_permanente, combinar_ultima
@@ -62,8 +62,20 @@ def calcular_projeto(p: Projeto) -> ResultadoCalculo:
     qels = combinar_ELS_quase_permanente(p.cargas_g, p.cargas_q, PSI2)
     if L <= 0:
         raise ValueError("O comprimento da viga deve ser maior que zero.")
-    r = resolver(Viga(L, ei, base.apoios, [CargaDistribuida(0, L, qd)] if qd else []))
-    rels = resolver(Viga(L, ei, base.apoios, [CargaDistribuida(0, L, qels)] if qels else []))
+    def fator_elu(tipo):
+        return 1.4
+
+    def fator_els(tipo):
+        return 1.0 if tipo == "g" else PSI2
+
+    def montar(q_unif, fator, extras_dist, extras_pont):
+        dist = [CargaDistribuida(0, L, q_unif)] if q_unif else []
+        dist += [CargaDistribuida(c.x0, c.x1, c.q * fator(c.tipo), c.tipo) for c in extras_dist]
+        pont = [CargaPontual(c.x, c.P * fator(c.tipo), c.tipo) for c in extras_pont]
+        return Viga(L, ei, base.apoios, dist, pont)
+
+    r = resolver(montar(qd, fator_elu, p.viga.distribuidas, p.viga.pontuais))
+    rels = resolver(montar(qels, fator_els, p.viga.distribuidas, p.viga.pontuais))
     tol = 1.0  # N·m / N: abaixo disso é ruído numérico
     md_pos, md_neg, vd = float(max(r.M.max(), 0.0)), float(max(-r.M.min(), 0.0)), float(abs(r.V).max())
     md_pos, md_neg, vd = (x if x > tol else 0.0 for x in (md_pos, md_neg, vd))

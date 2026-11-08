@@ -40,3 +40,14 @@ def test_campos_faltando(tmp_path):
     f.write_text(json.dumps({"versao": 1}), encoding="utf-8")
     with pytest.raises(ErroProjeto):
         abrir(str(f))
+
+
+def test_arquivo_antigo_sem_tipo_abre_como_permanente(tmp_path):
+    p = exemplo()
+    f = tmp_path / "a.ecalc"
+    salvar(p, str(f))
+    dados = json.loads(f.read_text(encoding="utf-8"))
+    for c in dados["viga"]["distribuidas"]:
+        c.pop("tipo", None)
+    f.write_text(json.dumps(dados), encoding="utf-8")
+    assert abrir(str(f)).viga.distribuidas[0].tipo == "g"

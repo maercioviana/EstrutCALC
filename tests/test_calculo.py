@@ -50,3 +50,34 @@ def test_engaste_inicial_com_um_vao():
     p.viga = viga_de_vaos([4.0], 0.0, "engaste")
     r = calcular_projeto(p)
     assert r.md_neg == pytest.approx(21e3 * 16 / 8, rel=1e-4)  # engaste-apoio: q·L²/8 no engaste
+
+
+def _projeto_sem_uniforme(viga):
+    p = projeto_padrao()
+    p.cargas_g = p.cargas_q = 0.0
+    p.viga = viga
+    return p
+
+
+def test_carga_pontual_g_desenhada_no_elu():
+    from estrutcalc.core.viga import Apoio, CargaPontual, Viga
+    v = Viga(4.0, 1e7, [Apoio(0, "articulado"), Apoio(4.0, "articulado")], [], [CargaPontual(2.0, 20e3, "g")])
+    r = calcular_projeto(_projeto_sem_uniforme(v))
+    assert r.md_pos == pytest.approx(1.4 * 20e3 * 4 / 4, rel=1e-6)
+
+
+def test_carga_q_pesa_psi2_na_flecha_els():
+    from estrutcalc.core.viga import Apoio, CargaPontual, Viga
+    apoios = [Apoio(0, "articulado"), Apoio(4.0, "articulado")]
+    rg = calcular_projeto(_projeto_sem_uniforme(Viga(4.0, 1e7, list(apoios), [], [CargaPontual(2.0, 20e3, "g")])))
+    rq = calcular_projeto(_projeto_sem_uniforme(Viga(4.0, 1e7, list(apoios), [], [CargaPontual(2.0, 20e3, "q")])))
+    fg, fq = abs(rg.resultado_els.flecha).max(), abs(rq.resultado_els.flecha).max()
+    assert fq == pytest.approx(0.3 * fg, rel=1e-6)
+
+
+def test_carga_distribuida_parcial_desenhada():
+    from estrutcalc.core.viga import Apoio, CargaDistribuida, Viga
+    v = Viga(4.0, 1e7, [Apoio(0, "articulado"), Apoio(4.0, "articulado")],
+             [CargaDistribuida(0, 4.0, 10e3, "q")], [])
+    r = calcular_projeto(_projeto_sem_uniforme(v))
+    assert r.md_pos == pytest.approx(1.4 * 10e3 * 16 / 8, rel=1e-6)

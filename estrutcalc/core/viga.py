@@ -14,12 +14,14 @@ class CargaDistribuida:
     x0: float
     x1: float
     q: float  # N/m
+    tipo: Literal["g", "q"] = "g"  # permanente ou variável
 
 
 @dataclass
 class CargaPontual:
     x: float
     P: float  # N
+    tipo: Literal["g", "q"] = "g"  # permanente ou variável
 
 
 @dataclass
