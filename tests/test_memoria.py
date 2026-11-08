@@ -75,3 +75,14 @@ def test_memoria_do_portico(tmp_path):
     texto = _texto(str(f))
     assert "pórtico" in texto and "NBR 8681" in texto and "NBR 6118:2023" in texto
     assert "V1-1" in texto and "P1-1" in texto and "engenheiro responsável" in texto
+
+
+def test_memoria_da_barra_de_aco(tmp_path):
+    from estrutcalc.core.barra_aco import BarraAco
+    from estrutcalc.core.calculo_aco import calcular_barra_aco
+    from estrutcalc.report.memoria import gerar_memoria_aco
+    f = tmp_path / "aco.pdf"
+    gerar_memoria_aco(calcular_barra_aco(BarraAco(nsd=200e3)), str(f))
+    texto = _texto(str(f))
+    assert "barra de aço" in texto and "NBR 8800" in texto and "2024" in texto
+    assert "Cortante resistente" in texto and "engenheiro responsável" in texto

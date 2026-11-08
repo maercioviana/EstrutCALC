@@ -17,6 +17,7 @@ from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Tabl
 
 from estrutcalc.core.calculo import AVISO, ResultadoCalculo
 from estrutcalc.core.calculo_laje import ROTULO_BORDA, ResultadoLajeCalc
+from estrutcalc.core.calculo_aco import ResultadoAco
 from estrutcalc.core.calculo_pilar import ResultadoPilarCalc
 from estrutcalc.core.calculo_portico import COMBINACOES_ELU, ResultadoPortico
 from estrutcalc.core.desenho_portico import desenhar_geometria, desenhar_momentos
@@ -287,3 +288,53 @@ def gerar_memoria_portico(calculo: ResultadoPortico, caminho_pdf: str) -> None:
     if len(calculo.avisos) > 1:
         historia += [_p("Avisos: " + " ".join(calculo.avisos[1:]), est.pequeno)]
     _salvar(historia, caminho_pdf, "Memória de cálculo de pórtico — EstrutCALC")
+
+
+def _figura_aco(r: ResultadoAco) -> io.BytesIO:
+    from matplotlib.patches import Rectangle
+    fig = Figure(figsize=(7.2, 3.0), layout="constrained")
+    p = r.perfil
+    ax = fig.add_subplot(1, 2, 1)
+    d, bf, tf, tw = (x * 1e3 for x in (p.d, p.bf, p.tf, p.tw))
+    for ret in (Rectangle((-bf / 2, d / 2 - tf), bf, tf), Rectangle((-bf / 2, -d / 2), bf, tf),
+                Rectangle((-tw / 2, -d / 2 + tf), tw, d - 2 * tf)):
+        ret.set_facecolor("#9bbbe6")
+        ret.set_edgecolor("#2f6fc4")
+        ax.add_patch(ret)
+    ax.set_xlim(-bf * 0.7, bf * 0.7)
+    ax.set_ylim(-d * 0.6, d * 0.6)
+    ax.set_aspect("equal")
+    ax.set_title(f"Perfil I {d:g}×{bf:g}×{tf:g}×{tw:g} mm", fontsize=8)
+    axu = fig.add_subplot(1, 2, 2)
+    nomes = list(r.utilizacao)
+    valores = [r.utilizacao[n] for n in nomes]
+    axu.barh(nomes, valores, color=["#c0392b" if v > 1 else "#2e9e5b" for v in valores])
+    axu.axvline(1.0, color="#333", lw=1.2, ls="--")
+    axu.set_xlim(0, max(1.2, max(valores, default=0) * 1.1))
+    axu.set_title("Aproveitamento (Sd/Rd)", fontsize=8)
+    axu.invert_yaxis()
+    return _png(fig)
+
+
+def gerar_memoria_aco(calculo: ResultadoAco, caminho_pdf: str) -> None:
+    est = _estilos()
+    b = calculo.barra
+    dados = [["Perfil I d × bf × tf × tw (mm)", f"{b.d * 1e3:g} × {b.bf * 1e3:g} × {b.tf * 1e3:g} × {b.tw * 1e3:g}"],
+             ["Tipo", "laminado (raios ignorados)" if b.laminado else "soldado"],
+             ["Aço", f"{b.aco_nome}: fy = {b.fy_MPa:g} MPa, fu = {b.fu_MPa:g} MPa"],
+             ["Esforços de cálculo Nsd / Mx / My / Vsd (kN, kN·m, kN)",
+              f"{b.nsd / 1e3:g} / {b.mx_sd / 1e3:g} / {b.my_sd / 1e3:g} / {b.vsd / 1e3:g}"],
+             ["KL x / y / torção; Lb; Cb (m)", f"{b.klx:g} / {b.kly:g} / {b.klz:g}; {b.lb:g}; {b.cb:g}"]]
+    veredito = "ATENDE a todas as verificações." if calculo.ok else "NÃO ATENDE: ver verificações marcadas."
+    historia = [_p("EstrutCALC — Memória de cálculo de barra de aço", est.h1),
+                _p(f"Barra: {b.nome} · Data: {date.today():%d/%m/%Y}", est.n), Spacer(1, 4), _p(AVISO, est.aviso),
+                _p("1. Dados de entrada", est.h2), _tabela(dados, est),
+                _p("2. Hipóteses e normas", est.h2),
+                _p("Método dos estados limites, perfil I duplamente simétrico, γa1 = 1,10 e γa2 = 1,35. Formulação da "
+                   "ABNT NBR 8800 conforme a edição de 2008; os limites e coeficientes devem ser conferidos contra a "
+                   "edição 2024, cujo texto não foi acessado na elaboração deste módulo. Perfis laminados têm os "
+                   "raios de concordância ignorados. Alma esbelta na flexão (anexo H) não é coberta.", est.n),
+                _p("3. Aproveitamento", est.h2), Image(_figura_aco(calculo), width=16 * cm, height=6.7 * cm),
+                _p(veredito, est.n), _p("4. Verificações", est.h2), *_blocos_checks(calculo.checks_por_grupo, est),
+                Spacer(1, 10), _p(AVISO, est.aviso)]
+    _salvar(historia, caminho_pdf, "Memória de cálculo de barra de aço — EstrutCALC")

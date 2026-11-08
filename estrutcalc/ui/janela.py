@@ -17,10 +17,13 @@ from estrutcalc.core.calculo_pilar import ResultadoPilarCalc, calcular_pilar
 from estrutcalc.core.pilar import Pilar
 from estrutcalc.core.calculo_portico import ResultadoPortico, calcular_portico
 from estrutcalc.core.portico import Portico
+from estrutcalc.core.barra_aco import BarraAco
+from estrutcalc.core.calculo_aco import ResultadoAco, calcular_barra_aco
 from estrutcalc.io.projeto import ErroProjeto, Projeto, abrir, salvar
 from estrutcalc.ui.diagramas import VistaDiagramas
 from estrutcalc.ui.icones import icone
 from estrutcalc.ui.painel_laje import PainelLaje
+from estrutcalc.ui.painel_aco import PainelAco
 from estrutcalc.ui.painel_pilar import PainelPilar
 from estrutcalc.ui.painel_portico import PainelPortico
 from estrutcalc.ui.planta import FERRAMENTAS, VistaPlanta
@@ -60,6 +63,7 @@ class JanelaPrincipal(QMainWindow):
         self.ultimo_resultado_laje: ResultadoLajeCalc | None = None
         self.ultimo_resultado_pilar: ResultadoPilarCalc | None = None
         self.ultimo_resultado_portico: ResultadoPortico | None = None
+        self.ultimo_resultado_aco: ResultadoAco | None = None
         self.caminho_atual: str | None = None
         self.tema = "claro"
         self.pilha_desfazer = QUndoStack(self)
@@ -95,6 +99,9 @@ class JanelaPrincipal(QMainWindow):
         self.painel_portico = PainelPortico()
         self.painel_portico.calcular_pedido.connect(self.calcular_portico)
         self.abas.addTab(self.painel_portico, "Pórtico")
+        self.painel_aco = PainelAco()
+        self.painel_aco.calcular_pedido.connect(self.calcular_aco)
+        self.abas.addTab(self.painel_aco, "Aço")
         self.setCentralWidget(self.abas)
 
     def _criar_propriedades(self):
@@ -212,6 +219,7 @@ class JanelaPrincipal(QMainWindow):
         pdf_laje = A("Memória de cálculo da laje (PDF)…", "pdf", None, self._dialogo_relatorio_laje)
         pdf_pilar = A("Memória de cálculo do pilar (PDF)…", "pdf", None, self._dialogo_relatorio_pilar)
         pdf_portico = A("Memória de cálculo do pórtico (PDF)…", "pdf", None, self._dialogo_relatorio_portico)
+        pdf_aco = A("Memória de cálculo da barra de aço (PDF)…", "pdf", None, self._dialogo_relatorio_aco)
         claro = A("Tema claro", "tema", None, lambda: self.definir_tema("claro"))
         escuro = A("Tema escuro", "tema", None, lambda: self.definir_tema("escuro"))
         sobre = A("Sobre o EstrutCALC", None, None, self._sobre)
@@ -230,7 +238,7 @@ class JanelaPrincipal(QMainWindow):
         menu("Cargas", [T["pontual"], T["distribuida"]])
         menu("Calcular", [calc])
         menu("Resultados", [diag, plan, verif])
-        menu("Relatório", [pdf, pdf_laje, pdf_pilar, pdf_portico])
+        menu("Relatório", [pdf, pdf_laje, pdf_pilar, pdf_portico, pdf_aco])
         menu("Ver", [claro, escuro])
         menu("Ajuda", [sobre])
         for nome, acoes in (("Arquivo", [novo, abrir_a, salvar_a]), ("Desenho", [T[n] for n in FERRAMENTAS]),
@@ -439,7 +447,36 @@ class JanelaPrincipal(QMainWindow):
         if c:
             self.gerar_relatorio_portico(c)
 
+    def calcular_aco(self):
+        self.ultimo_resultado_aco = None
+        try:
+            r = calcular_barra_aco(self.painel_aco.ler())
+        except ValueError as e:
+            self.mostrar_erro(str(e))
+            return
+        self.ultimo_resultado_aco = r
+        self.painel_aco.desenhar(r)
+        self.painel_resultados.setHtml(html_resultados(r.checks_por_grupo))
+        self.statusBar().showMessage("Barra de aço verificada.", 4000)
+
+    def gerar_relatorio_aco(self, caminho: str):
+        if self.ultimo_resultado_aco is None:
+            self.calcular_aco()
+        if self.ultimo_resultado_aco is None:
+            return
+        from estrutcalc.report.memoria import gerar_memoria_aco
+        gerar_memoria_aco(self.ultimo_resultado_aco, caminho)
+        self.statusBar().showMessage(f"Memória da barra de aço gerada em {caminho}", 6000)
+
+    def _dialogo_relatorio_aco(self):
+        c, _ = QFileDialog.getSaveFileName(self, "Gerar memória de cálculo da barra de aço",
+                                           f"{self.painel_aco.campo_nome.text()}.pdf", "PDF (*.pdf)")
+        if c:
+            self.gerar_relatorio_aco(c)
+
     def calcular(self):
+        if self.abas.currentWidget() is self.painel_aco:
+            return self.calcular_aco()
         if self.abas.currentWidget() is self.painel_portico:
             return self.calcular_portico()
         if self.abas.currentWidget() is self.painel_pilar:
@@ -469,6 +506,8 @@ class JanelaPrincipal(QMainWindow):
         self.painel_pilar.escrever(Pilar())
         self.ultimo_resultado_portico = None
         self.painel_portico.escrever(Portico())
+        self.ultimo_resultado_aco = None
+        self.painel_aco.escrever(BarraAco())
         self._aplicar(projeto_padrao())
 
     def salvar_projeto(self, caminho: str):
@@ -476,7 +515,7 @@ class JanelaPrincipal(QMainWindow):
             return
         try:
             salvar(replace(self.projeto, laje=self.painel_laje.para_dict(), pilar=self.painel_pilar.para_dict(),
-                                  portico=self.painel_portico.para_dict()), caminho)
+                                  portico=self.painel_portico.para_dict(), barra_aco=self.painel_aco.para_dict()), caminho)
         except ErroProjeto as e:
             self.mostrar_erro(str(e))
             return
@@ -495,8 +534,9 @@ class JanelaPrincipal(QMainWindow):
         self.ultimo_resultado_laje = None
         self.ultimo_resultado_pilar = None
         self.ultimo_resultado_portico = None
-        laje, pilar, portico = p.laje, p.pilar, p.portico
-        p = replace(p, laje=None, pilar=None, portico=None)
+        self.ultimo_resultado_aco = None
+        laje, pilar, portico, aco = p.laje, p.pilar, p.portico, p.barra_aco
+        p = replace(p, laje=None, pilar=None, portico=None, barra_aco=None)
         self._aplicar(p)
         if laje:
             self.painel_laje.de_dict(laje)
@@ -504,6 +544,8 @@ class JanelaPrincipal(QMainWindow):
             self.painel_pilar.de_dict(pilar)
         if portico:
             self.painel_portico.de_dict(portico)
+        if aco:
+            self.painel_aco.de_dict(aco)
 
     def gerar_relatorio(self, caminho: str):
         if self.ultimo_resultado is None:

@@ -57,7 +57,8 @@ def test_aco_predefinido_atualiza_fy_fu(janela):
 
 
 def test_dimensao_invalida_mostra_erro_sem_fechar(janela):
-    janela.painel_aco.campo_tw.setValue(250.0)   # alma mais larga que a mesa
+    janela.painel_aco.campo_bf.setValue(50.0)
+    janela.painel_aco.campo_tw.setValue(80.0)    # alma mais larga que a mesa
     janela.calcular_aco()
     assert janela.isVisible()
     assert "alma" in janela.painel_resultados.toPlainText()
@@ -77,7 +78,7 @@ def test_arquivo_sem_aco_abre(janela, tmp_path):
     f = tmp_path / "antigo.ecalc"
     salvar(projeto_padrao(), str(f))
     dados = json.loads(f.read_text(encoding="utf-8"))
-    for k in ("laje", "pilar", "portico", "aco"):
+    for k in ("laje", "pilar", "portico", "barra_aco"):
         dados.pop(k, None)
     f.write_text(json.dumps(dados), encoding="utf-8")
     janela.painel_aco.campo_d.setValue(777.0)
@@ -86,10 +87,10 @@ def test_arquivo_sem_aco_abre(janela, tmp_path):
 
 
 def test_projeto_guarda_aco_opcional(tmp_path):
-    p = replace(projeto_padrao(), aco={"d": 0.3})
+    p = replace(projeto_padrao(), barra_aco={"d": 0.3})
     f = tmp_path / "x.ecalc"
     salvar(p, str(f))
-    assert abrir(str(f)).aco == {"d": 0.3}
+    assert abrir(str(f)).barra_aco == {"d": 0.3}
 
 
 def test_gerar_relatorio_do_aco(janela, tmp_path):
