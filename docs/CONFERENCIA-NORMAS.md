@@ -19,6 +19,7 @@ dizem o que mais depende dela. Cada `Check` do relatório já cita a edição/or
 | NBR 8800 (aço) | 2024 | **E**: formulação da 2008 (a 2024 mudou limites de classificação e outros pontos; não obtidos) |
 | NBR 7190 (madeira) | Parte 1:2022 | **Misto**: A para kmod = kmod,1·kmod,2 (0,70 longa/umidade 1), kM = 0,7, γg 1,4, γq 1,5, ψ2 0,3, fmd = fc0d; **E** (1997, cancelada) para γw, demais kmod, classes, estabilidade (λ ≤ 80), cisalhamento, L/200 |
 | NBR 16868 (alvenaria) | Partes 1 a 3:2020 | **A** para fk = 0,7·fpk, γm = 2,0, estádio III, tabela fbk→fpk; **M** para redutor R, λ ≤ 24, cisalhamento |
+| NBR 6122 (fundações) | 2022 | **M** (nenhum texto acessado): tensão média ≤ σadm, σmax ≤ 1,3·σadm com momento, FS ≥ 1,5 (tombamento e deslizamento) |
 | NBR 8681 (ações) | última | **M** |
 
 ## Concreto armado (NBR 6118:2023)
@@ -66,6 +67,34 @@ Em `design/alvenaria_nbr16868.py`. **A (TCC UFCG, 2023, que aplica a norma):** f
 (encurtamento 0,30 %, alongamento do aço 1 %, bloco retangular 0,8·x com fd, x < 0,23·d domínio 2); bf ≤ 6t (aba, não usado).
 **M:** R = 1 − (λ/40)³, λ = hef/t ≤ 24, hef = h (topo travado) ou 2h (livre); parede não armada por tensões (sem tração e σmáx ≤ fd);
 cisalhamento fvk = fvk0 + 0,5·σ ≤ limite (fvk0 e limite são digitados; os padrões 0,15 e 1,4 MPa são exemplos); γm do cisalhamento = 2,0.
+
+## Sapata isolada (NBR 6122 e NBR 6118)
+
+Em `design/sapata.py` e `design/detalhe_sapata.py`; **tudo M (de memória)**. Rígida se h ≥ (a − ap)/3; bielas Rs = Nd(a − ap)/(8d),
+As = Rs/fyd; compressão no contorno do pilar τSd = Nd/(u0·d) ≤ 0,27·αv2·fcd, αv2 = 1 − fck/250; flexível: balanço (a − ap)/2 + 0,15·ap,
+bloco 0,8x·0,85fcd, x ≤ 0,45d, As,min = 0,15 % b·h; punção em C' a 2d, τRd1 = 0,13(1 + √(20/d))(100ρ·fck)^(1/3), sem o aumento 2d/a'
+(conservador); ancoragem lb = (φ/4)(fyd/fbd), fbd = 2,25·fctd, fctd = 0,21·fck^(2/3)/1,4, gancho α1 = 0,7; contato parcial triangular só
+em uma direção. Ângulo de atrito e coesão são entrada do usuário (padrões de exemplo).
+
+## Detalhamento de armaduras (NBR 6118) — tudo **M**
+
+Em `core/detalhe_viga.py`, `detalhe_pilar.py`, `detalhe_laje.py`, `design/detalhe_sapata.py`. Viga: barras positivas retas com ganchos de
+12φ; negativas 0,25·vão de cada lado do apoio (balanço: até a ponta − cobrimento) + 12φ nas pontas sem continuidade; porta-estribos 2φ6,3;
+estribos φ5/6,3/8 (o primeiro com s ≥ 7 cm), s = ⌊A_estribo/(Asw/s)⌋ em 0,5 cm, s ≤ mín(0,6d; 30 cm), um só espaçamento pelo maior Vd,
+gancho 8φt (≥ 7 cm); espaçamento livre das barras ≥ máx(2 cm; φ; 1,2·19 mm), até 2 camadas. Pilar: espera de 40φ; estribos do cálculo.
+Laje: negativa = 0,25·lado perpendicular + 10 cm de apoio + gancho (h − 2c). Pesos 0,00617·φ² kg/m; perda de 10 % é palpite (editável).
+
+## Fundações da fase 2 — tudo **M** (de memória)
+
+Em `design/fundacoes2.py` e `core/fundacao_*.py`. **Corrida:** como a isolada por metro; cisalhamento sem estribos VRd1 = τRd·k·(1,2 + 40ρ)·b·d,
+τRd = 0,25·fctd, k = máx(1; 1,6 − d); distribuição ≥ 20 % da principal. **Bloco:** reação por estaca Ri = N/n ± My·xi/Σx² ± Mx·yi/Σy²; bielas de
+Blévot: tirante T = R·(x − ap/4)/d por linha (n = 3: H/√3 nos três lados), d ≥ máx(ri − a_eq/4) (45°), 45° ≤ θ ≤ 55°; compressão no pilar
+σ = Nd/(Ap·sen²θ) ≤ 1,4·αv2·fcd e na estaca σ = Rd/(Ae·sen²θ) ≤ 0,85·αv2·fcd (os dois limites são o ponto mais incerto: conferir); espaçamento
+mínimo entre estacas 2,5φ (pré-moldada) ou 3φ; bordo a 15 cm; cintas φ8 c/20. **Associada:** reação uniforme com o centro da sapata no centro de
+cargas; flexão longitudinal como viga; faixa transversal ap + d sob cada pilar. **Divisa:** R1 = N1·dist/(dist − e), ΔN = R1 − N1, alívio
+informado; viga com M = γf·N1·e e V = γf·N1; sapata de divisa tratada como concêntrica sob R1. **Radier:** método das faixas (viga de Euler sobre
+molas de Winkler, bordas livres, faixa com a largura do vão transversal; validada contra a solução de Hetenyi), punção de borda e canto com perímetro
+reduzido e sem alívio da pressão; momentos de transferência pilar-radier não considerados.
 
 ## Pórtico plano e 3D
 

@@ -81,3 +81,31 @@ Descida: Ruling: lajes repartidas a 45° (triângulos nas bordas menores, trapé
 Descida: Ruling: equilíbrio verificado por teste (Σ bases = Σ aplicado) e diferenças viram avisos; viga de transição, laje em balanço, lajes não retangulares e escadas ficam fora
 Descida: Ruling: o painel esquerdo da aba 3D ganhou barra de rolagem (os controles passaram a ocupar toda a altura e escondiam a vista 3D)
 Descida: minor (deferred): PDF da descida de cargas; enviar cargas ao pórtico; momentos nos pilares (excentricidades de vigas) não calculados; tolerância única; combinações ELU não aplicadas (valores característicos)
+Sapata isolada: complete (pytest suíte toda verde; prancha DXF/PDF conferida visualmente; spec docs/superpowers/specs/2026-11-08-sapata-isolada-design.md)
+Sapata: Ruling: pré-dimensionamento itera com o peso REAL (sapata + solo) em vez dos 5 % do spec; o caso de referência saiu 1,95 × 1,95 × 0,55 m (e não 1,85) — custo: sapata um pouco maior; pp_pct só dá a área inicial
+Sapata: Ruling: tensões com excentricidade nas DUAS direções fora do núcleo central (|ex|/A + |ey|/B > 1/6) levantam ValueError em vez de contato parcial biaxial — custo: o usuário precisa aumentar a sapata
+Sapata: Ruling: com momento, bielas e flexão usam Nd equivalente = γf·σmax·A·B (conservador); horizontal no topo da sapata soma Hk·h ao momento, em módulo
+Sapata: Ruling: d = h − cobrimento − 1 cm nas duas direções; N1 (paralela a A) fica embaixo e N2 sobre N1, sem reduzir d de N2; barras sempre com ganchos verticais (h − 2c), ancoragem com 0,7·lb
+Sapata: Ruling: biela_compressao() recebeu (nd, ap, bp, d, fck_MPa, fcd) e armadura_flexao()/detalhar() ganharam h/ap/fck/fyd — assinaturas do plano estendidas; limites FS ≥ 1,5, σmax ≤ 1,3σadm e área comprimida ≥ 50 % são de memória
+Sapata: Ruling: prancha só em A3 (layout fixo, mm de papel); DXF em mm de papel na escala do carimbo, escala escolhida entre 1:10 e 1:100 para a sapata caber em 110 mm
+Sapata: Ruling: sem passos de commit (o autor não pediu) e sem ledger/worktree dos scripts do skill; testes escritos junto com o código, não vistos falhar um a um
+Sapata: minor (deferred): leitura das reações da descida de cargas/pórtico; sapata corrida, associada, divisa e bloco sobre estacas; excentricidade biaxial com contato parcial; cortes sem hachura e prancha sem escolha de papel; ancoragem/ganchos detalhados no desenho; peso da sapata no solo não desconta o volume do pilar
+Fase 1 (detalhamento, pranchas e materiais): complete (viga, pilar, laje, sapata e pórtico; lista em PDF e Excel; spec 2026-11-08-detalhamento-e-materiais-design.md)
+Fase 1: Ruling: ElementoDetalhado ganhou o campo geometria (dados para a prancha) e detalhar_viga recebeu engastes (índices de apoios engastados) — assinaturas do plano estendidas
+Fase 1: Ruling: estribos da viga com ESPAÇAMENTO ÚNICO pelo maior Vd (o spec dizia por trecho) — custo: mais estribos que o necessário nos trechos de menor cortante
+Fase 1: Ruling: viga sem decalagem; negativas fixas em 0,25·vão e o mesmo conjunto de barras em todos os apoios (o maior Md negativo) — custo: aço a mais nos apoios menos solicitados
+Fase 1: Ruling: armadura em 2 camadas gera aviso e mantém o d estimado para uma camada — custo: d real menor; conferir
+Fase 1: Ruling: lajes: positivas retas entre cobrimentos, negativas só nas bordas engastadas; ResultadoLajeCalc.armaduras (φ, s) estruturado para evitar interpretar texto
+Fase 1: Ruling: pórtico: vigas detalhadas como um vão com engastes nas duas pontas (negativa nas duas); resumo_vigas/resumo_pilares ganharam b, h, d, L, classe, fck e o ResultadoPilarCalc
+Fase 1: Ruling: lista de materiais só inclui o que já foi calculado nas abas; elemento que falha vira linha com aviso, nunca some em silêncio
+Fase 1: Ruling: build.ps1 continua abortando no PowerShell 5.1 (stderr do PyInstaller); rodar os mesmos comandos à mão
+Fase 1: minor (deferred): estribos por trecho, decalagem e cortes de armadura, grampos de pilar, lajes contínuas/em balanço/escadas, hachuras e cortes mais ricos, folhas além de A3, orçamento com preços, leitura de reações para as fundações
+Fase 2 (fundações): complete — sapata corrida, bloco sobre estacas (1 a 6), associada, divisa com viga de equilíbrio e radier; abas próprias, menu Fundações, memória, prancha DXF/PDF e lista de materiais
+Fase 2: Ruling: cada tipo ganhou aba própria (painel_generico + campos) em vez de um seletor dentro da aba Fundações; a aba da isolada virou 'Sapata isolada'
+Fase 2: Ruling: limites de compressão das bielas do bloco (1,4·αv2·fcd no pilar, 0,85·αv2·fcd na estaca) são de memória e incertos; a altura automática do bloco sobe até as bielas passarem ou θ chegar a 55°
+Fase 2: Ruling: tirantes do bloco: R·(x − ap/4)/d por linha; n = 3 usa H/√3 nos três lados; direções sem tirante recebem malha mínima; ancoragem a partir do eixo da estaca
+Fase 2: Ruling: radier por faixas de Winkler (kv informado), faixa com largura igual ao vão transversal, mesma carga em todos os pilares, malha regular; resulta conservador (espessura automática alta no padrão: 105 cm para 9 pilares de 800 kN)
+Fase 2: Ruling: sapata de divisa tratada como concêntrica sob R1 (a excentricidade é absorvida pela viga); viga de equilíbrio sobe de altura automaticamente até os estribos caberem (BITOLAS_ESTRIBO ganhou φ10)
+Fase 2: Ruling: associada com reação uniforme e sapata centrada no centro de cargas (sem momentos nos pilares); corrida/associada/radier sem efeito de momentos de pilar além dos informados
+Fase 2: minor (deferred): efeito de grupo e SPT para estacas, blocos com mais de 6 estacas, radier com cargas diferentes ou malha irregular, radier por elementos finitos, associada com 3+ pilares e viga de rigidez, sapata de divisa com viga em balanço duplo, prancha do bloco sem corte B-B
+

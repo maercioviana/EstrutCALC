@@ -3,7 +3,7 @@ name = "estrutcalc"
 version = "0.1.0"
 description = "EstrutCALC - cálculo estrutural de código aberto (NBR)"
 requires-python = ">=3.12"
-dependencies = ["PySide6", "numpy", "matplotlib", "reportlab", "ifcopenshell", "ezdxf"]
+dependencies = ["PySide6", "numpy", "matplotlib", "reportlab", "ifcopenshell", "ezdxf", "openpyxl"]
 
 [project.scripts]
 estrutcalc = "estrutcalc.ui.app:main"

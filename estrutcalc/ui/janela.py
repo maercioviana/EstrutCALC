@@ -21,6 +21,8 @@ from estrutcalc.core.barra_aco import BarraAco
 from estrutcalc.core.barra_madeira import BarraMadeira
 from estrutcalc.core.calculo_alvenaria import ResultadoAlvenaria, calcular_parede
 from estrutcalc.core.parede_alvenaria import ParedeAlvenaria
+from estrutcalc.core.calculo_sapata import ResultadoSapata, calcular_sapata
+from estrutcalc.core.sapata import Sapata
 from estrutcalc.core import cena3d
 from estrutcalc.io import dxf as io_dxf, ifc as io_ifc
 from estrutcalc.bridge import ingetrazo as ponte
@@ -35,6 +37,9 @@ from estrutcalc.ui.painel_laje import PainelLaje
 from estrutcalc.ui.painel_aco import PainelAco
 from estrutcalc.ui.painel_3d import Painel3D
 from estrutcalc.ui.painel_alvenaria import PainelAlvenaria
+from estrutcalc.ui.painel_fundacoes import PainelFundacoes
+from estrutcalc.ui.janela_detalhamento import DetalhamentoMixin
+from estrutcalc.ui.janela_fundacoes import FundacoesMixin
 from estrutcalc.ui.painel_madeira import PainelMadeira
 from estrutcalc.ui.painel_pilar import PainelPilar
 from estrutcalc.ui.painel_portico import PainelPortico
@@ -64,7 +69,7 @@ def _spin(minimo, maximo, valor, casas=2, passo=1.0):
     return s
 
 
-class JanelaPrincipal(QMainWindow):
+class JanelaPrincipal(FundacoesMixin, DetalhamentoMixin, QMainWindow):
     def __init__(self, interativo: bool = True):
         super().__init__()
         self.interativo = interativo
@@ -78,6 +83,7 @@ class JanelaPrincipal(QMainWindow):
         self.ultimo_resultado_aco: ResultadoAco | None = None
         self.ultimo_resultado_madeira: ResultadoMadeira | None = None
         self.ultimo_resultado_alvenaria: ResultadoAlvenaria | None = None
+        self.ultimo_resultado_sapata: ResultadoSapata | None = None
         self.cena: list = []
         self.cliente_ingetrazo = ponte.ClienteIngeTrazo()
         self.resultado_cargas: ResultadoCargas | None = None
@@ -125,6 +131,10 @@ class JanelaPrincipal(QMainWindow):
         self.painel_alvenaria = PainelAlvenaria()
         self.painel_alvenaria.calcular_pedido.connect(self.calcular_alvenaria)
         self.abas.addTab(self.painel_alvenaria, "Alvenaria")
+        self.painel_fundacoes = PainelFundacoes()
+        self.painel_fundacoes.calcular_pedido.connect(self.calcular_sapata_ui)
+        self.abas.addTab(self.painel_fundacoes, "Sapata isolada")
+        self._criar_abas_fundacoes()
         self.painel_3d = Painel3D()
         self.painel_3d.montar_pedido.connect(self.montar_cena_3d)
         self.painel_3d.limpar_pedido.connect(self.limpar_cena_3d)
@@ -265,6 +275,16 @@ class JanelaPrincipal(QMainWindow):
         pdf_aco = A("Memória de cálculo da barra de aço (PDF)…", "pdf", None, self._dialogo_relatorio_aco)
         pdf_madeira = A("Memória de cálculo da peça de madeira (PDF)…", "pdf", None, self._dialogo_relatorio_madeira)
         pdf_alv = A("Memória de cálculo da parede de alvenaria (PDF)…", "pdf", None, self._dialogo_relatorio_alvenaria)
+        pdf_sap = A("Memória de cálculo da sapata (PDF)…", "pdf", None, self._dialogo_relatorio_sapata)
+        dxf_sap = A("Prancha da sapata (DXF)…", None, None, self._dialogo_prancha_sapata_dxf)
+        pdf_pran = A("Prancha da sapata (PDF)…", "pdf", None, self._dialogo_prancha_sapata_pdf)
+        pran = []
+        for tipo, rot in (("viga", "da viga"), ("pilar", "do pilar"), ("laje", "da laje")):
+            for fmt in ("dxf", "pdf"):
+                pran.append(A(f"Prancha {rot} ({fmt.upper()})…", "pdf" if fmt == "pdf" else None, None,
+                              lambda _=False, t=tipo, f=fmt: self._dialogo_prancha(t, f)))
+        mat_pdf = A("Lista de materiais (PDF)…", "pdf", None, lambda: self._dialogo_materiais("pdf"))
+        mat_xlsx = A("Lista de materiais (Excel)…", None, None, lambda: self._dialogo_materiais("xlsx"))
         claro = A("Tema claro", "tema", None, lambda: self.definir_tema("claro"))
         escuro = A("Tema escuro", "tema", None, lambda: self.definir_tema("escuro"))
         sobre = A("Sobre o EstrutCALC", None, None, self._sobre)
@@ -283,7 +303,8 @@ class JanelaPrincipal(QMainWindow):
         menu("Cargas", [T["pontual"], T["distribuida"]])
         menu("Calcular", [calc])
         menu("Resultados", [diag, plan, verif])
-        menu("Relatório", [pdf, pdf_laje, pdf_pilar, pdf_portico, pdf_aco, pdf_madeira, pdf_alv])
+        menu("Relatório", [pdf, pdf_laje, pdf_pilar, pdf_portico, pdf_aco, pdf_madeira, pdf_alv, pdf_sap, dxf_sap, pdf_pran, *pran, mat_pdf, mat_xlsx])
+        menu("Fundações", self.acoes_fundacoes(A))
         menu("Ver", [claro, escuro])
         menu("Ajuda", [sobre])
         for nome, acoes in (("Arquivo", [novo, abrir_a, salvar_a]), ("Desenho", [T[n] for n in FERRAMENTAS]),
@@ -794,7 +815,71 @@ class JanelaPrincipal(QMainWindow):
         if c:
             self.gerar_relatorio_alvenaria(c)
 
+    def calcular_sapata_ui(self):
+        self.ultimo_resultado_sapata = None
+        try:
+            r = calcular_sapata(self.painel_fundacoes.ler())
+        except ValueError as e:
+            self.mostrar_erro(str(e))
+            return
+        self.ultimo_resultado_sapata = r
+        self.painel_fundacoes.desenhar(r)
+        self.painel_resultados.setHtml(html_resultados(r.checks_por_grupo))
+        self.statusBar().showMessage("Sapata dimensionada e verificada.", 4000)
+
+    def _resultado_sapata(self):
+        if self.ultimo_resultado_sapata is None:
+            self.calcular_sapata_ui()
+        return self.ultimo_resultado_sapata
+
+    def gerar_relatorio_sapata(self, caminho: str):
+        r = self._resultado_sapata()
+        if r is None:
+            return
+        from estrutcalc.report.memoria import gerar_memoria_sapata
+        gerar_memoria_sapata(r, caminho)
+        self.statusBar().showMessage(f"Memória da sapata gerada em {caminho}", 6000)
+
+    def exportar_prancha_sapata_dxf(self, caminho: str):
+        r = self._resultado_sapata()
+        if r is None:
+            return
+        from estrutcalc.io.dxf_sapata import exportar_dxf_sapata
+        exportar_dxf_sapata(r, caminho)
+        self.statusBar().showMessage(f"Prancha DXF gerada em {caminho}", 6000)
+
+    def exportar_prancha_sapata_pdf(self, caminho: str):
+        r = self._resultado_sapata()
+        if r is None:
+            return
+        from estrutcalc.report.prancha_pdf import gerar_prancha_pdf
+        gerar_prancha_pdf(r, caminho)
+        self.statusBar().showMessage(f"Prancha PDF gerada em {caminho}", 6000)
+
+    def _dialogo_relatorio_sapata(self):
+        c, _ = QFileDialog.getSaveFileName(self, "Memória de cálculo da sapata",
+                                           f"{self.painel_fundacoes.campo_nome.text()}.pdf", "PDF (*.pdf)")
+        if c:
+            self.gerar_relatorio_sapata(c)
+
+    def _dialogo_prancha_sapata_dxf(self):
+        c, _ = QFileDialog.getSaveFileName(self, "Prancha da sapata (DXF)",
+                                           f"{self.painel_fundacoes.campo_nome.text()}-prancha.dxf", "DXF (*.dxf)")
+        if c:
+            self.exportar_prancha_sapata_dxf(c)
+
+    def _dialogo_prancha_sapata_pdf(self):
+        c, _ = QFileDialog.getSaveFileName(self, "Prancha da sapata (PDF)",
+                                           f"{self.painel_fundacoes.campo_nome.text()}-prancha.pdf", "PDF (*.pdf)")
+        if c:
+            self.exportar_prancha_sapata_pdf(c)
+
     def calcular(self):
+        for tipo_f, painel_f in self.paineis_fund.items():
+            if self.abas.currentWidget() is painel_f:
+                return self.calcular_fundacao(tipo_f)
+        if self.abas.currentWidget() is self.painel_fundacoes:
+            return self.calcular_sapata_ui()
         if self.abas.currentWidget() is self.painel_alvenaria:
             return self.calcular_alvenaria()
         if self.abas.currentWidget() is self.painel_madeira:
@@ -836,6 +921,9 @@ class JanelaPrincipal(QMainWindow):
         self.painel_madeira.escrever(BarraMadeira())
         self.ultimo_resultado_alvenaria = None
         self.painel_alvenaria.escrever(ParedeAlvenaria())
+        self.ultimo_resultado_sapata = None
+        self.painel_fundacoes.escrever(Sapata())
+        self.fundacoes_limpar()
         self._aplicar(projeto_padrao())
 
     def salvar_projeto(self, caminho: str):
@@ -845,7 +933,8 @@ class JanelaPrincipal(QMainWindow):
             salvar(replace(self.projeto, laje=self.painel_laje.para_dict(), pilar=self.painel_pilar.para_dict(),
                                   portico=self.painel_portico.para_dict(), barra_aco=self.painel_aco.para_dict(),
                                   barra_madeira=self.painel_madeira.para_dict(),
-                                  parede_alvenaria=self.painel_alvenaria.para_dict()), caminho)
+                                  parede_alvenaria=self.painel_alvenaria.para_dict(),
+                                  sapata=self.painel_fundacoes.para_dict(), fundacoes=self.fundacoes_para_dict()), caminho)
         except ErroProjeto as e:
             self.mostrar_erro(str(e))
             return
@@ -867,10 +956,13 @@ class JanelaPrincipal(QMainWindow):
         self.ultimo_resultado_aco = None
         self.ultimo_resultado_madeira = None
         self.ultimo_resultado_alvenaria = None
+        self.ultimo_resultado_sapata = None
+        for k_ in self.resultados_fund:
+            self.resultados_fund[k_] = None
         laje, pilar, portico, aco, madeira = p.laje, p.pilar, p.portico, p.barra_aco, p.barra_madeira
-        alvenaria = p.parede_alvenaria
+        alvenaria, sapata, fundacoes = p.parede_alvenaria, p.sapata, p.fundacoes
         p = replace(p, laje=None, pilar=None, portico=None, barra_aco=None, barra_madeira=None,
-                    parede_alvenaria=None)
+                    parede_alvenaria=None, sapata=None, fundacoes=None)
         self._aplicar(p)
         if laje:
             self.painel_laje.de_dict(laje)
@@ -884,6 +976,12 @@ class JanelaPrincipal(QMainWindow):
             self.painel_madeira.de_dict(madeira)
         if alvenaria:
             self.painel_alvenaria.de_dict(alvenaria)
+        if sapata:
+            self.painel_fundacoes.de_dict(sapata)
+        else:
+            self.painel_fundacoes.escrever(Sapata())
+            self.painel_fundacoes.desenhar(None)
+        self.fundacoes_de_dict(fundacoes)
 
     def gerar_relatorio(self, caminho: str):
         if self.ultimo_resultado is None:

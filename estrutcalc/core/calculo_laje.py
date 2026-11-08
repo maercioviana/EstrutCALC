@@ -36,6 +36,7 @@ class ResultadoLajeCalc:
     md_neg: dict            # borda engastada -> |M| negativo máximo (N·m/m)
     flecha_max: float
     checks_por_grupo: dict = field(default_factory=dict)
+    armaduras: dict = field(default_factory=dict)   # 'x_pos', 'y_pos', 'neg_<borda>' -> (φ mm, espaçamento cm)
 
 
 @lru_cache(maxsize=16)
@@ -77,23 +78,25 @@ def calcular_laje(l: Laje) -> ResultadoLajeCalc:
     grupos["Momentos de cálculo (por metro de largura)"] = momentos
 
     detalhes: list[Check] = []
+    armaduras: dict = {}
 
-    def dimensionar(titulo, md, fator, rotulo):
+    def dimensionar(titulo, md, fator, rotulo, chave):
         cs = dimensionar_flexao(md, 1.0, l.h, d, concreto, aco, fator_as_min=fator)
         grupos[titulo] = cs
         adotada = next((c for c in cs if "adotada" in c.nome), None)
         if adotada is not None:
             phi, s = sugerir_barras(adotada.resultado, l.h)
+            armaduras[chave] = (phi, s)
             area = np.pi * (phi * 1e-3) ** 2 / 4 / (s / 100)
             detalhes.append(Check(f"{rotulo}: φ{phi:g} c/{s:g} cm", "φ e espaçamento ≥ 8 cm, ≤ min(2h; 20 cm)",
                                   {"As adotada [cm²/m]": adotada.resultado * 1e4}, area, "m²/m",
                                   "NBR 6118:2023 20.1", s <= min(2 * l.h, 0.20) * 100 + 1e-9))
 
-    dimensionar("Flexão – direção x, armadura positiva (inferior)", md_x, 0.67, "Armadura x positiva")
-    dimensionar("Flexão – direção y, armadura positiva (inferior)", md_y, 0.67, "Armadura y positiva")
+    dimensionar("Flexão – direção x, armadura positiva (inferior)", md_x, 0.67, "Armadura x positiva", "x_pos")
+    dimensionar("Flexão – direção y, armadura positiva (inferior)", md_y, 0.67, "Armadura y positiva", "y_pos")
     for b, v in md_neg.items():
         dimensionar(f"Flexão – armadura negativa na borda {ROTULO_BORDA[b]} (superior)", v, 1.0,
-                    f"Armadura negativa {b}")
+                    f"Armadura negativa {b}", f"neg_{b}")
     if detalhes:
         grupos["Detalhamento sugerido (por metro)"] = detalhes
     wmax = float(w.max())
@@ -101,4 +104,4 @@ def calcular_laje(l: Laje) -> ResultadoLajeCalc:
         "Flecha máxima elástica", "w do modelo de placa com D = Ecs·h³/(12(1−ν²)) e g + ψ2·q",
         {"ψ2": PSI2, "lmin/w": min(l.lx, l.ly) / wmax if wmax > 0 else float("inf")}, wmax, "m",
         "NBR 6118:2023 13.3 (verificação completa de ELS em fase posterior)")]
-    return ResultadoLajeCalc(l, g_total, qd, q_els, u, mx, my, w, md_x, md_y, md_neg, wmax, grupos)
+    return ResultadoLajeCalc(l, g_total, qd, q_els, u, mx, my, w, md_x, md_y, md_neg, wmax, grupos, armaduras)

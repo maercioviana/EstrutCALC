@@ -113,7 +113,8 @@ def calcular_portico(p: Portico) -> ResultadoPortico:
             checks.append(cs[0])
         grupos[f"Viga {modelo.nomes[ib]} ({b * 100:g}×{h * 100:g} cm)"] = checks
         resumo_v.append(dict(nome=modelo.nomes[ib], md_pos=md_pos, md_neg=md_neg, vd=vd, as_pos=as_pos,
-                             as_neg=as_neg, asw_s=asw, ok=ok))
+                             as_neg=as_neg, asw_s=asw, ok=ok, b=b, h=h, d=d,
+                             L=por_caso["g"].barras[ib].comprimento, classe=p.classe, fck=p.fck_MPa))
     m_pil = 0.0
     for ib in ibs_p:
         b, h = modelo.secoes[ib]
@@ -150,10 +151,10 @@ def calcular_portico(p: Portico) -> ResultadoPortico:
                         checks.append(c)
             grupos[f"Pilar {modelo.nomes[ib]} ({b * 100:g}×{h * 100:g} cm) — combinação {nome}"] = checks
             resumo_p.append(dict(nome=modelo.nomes[ib], combo=nome, nd=r.nd,
-                                 config=r.config, as_adotada=r.as_adotada, ok=ok))
+                                 config=r.config, as_adotada=r.as_adotada, ok=ok, resultado=r))
         else:
             resumo_p.append(dict(nome=modelo.nomes[ib], combo="—", nd=0.0, config=None, as_adotada=float("nan"),
-                                 ok=False))
+                                 ok=False, resultado=None))
     H = p.n_pavimentos * p.pe_direito
     top = [i for i, n in enumerate(modelo.casos["g"].nos) if n.y == H]
     desloc = float(max(abs(por_caso["w"].u[i][0]) for i in top)) if p.vento else 0.0

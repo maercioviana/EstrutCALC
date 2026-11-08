@@ -20,6 +20,13 @@ from estrutcalc.core.calculo_laje import ROTULO_BORDA, ResultadoLajeCalc
 from estrutcalc.core.calculo_aco import ResultadoAco
 from estrutcalc.core.calculo_alvenaria import ResultadoAlvenaria
 from estrutcalc.core.calculo_madeira import ResultadoMadeira
+from estrutcalc.core.calculo_sapata import ResultadoSapata
+from estrutcalc.core.desenho_sapata import desenhar_planta
+from estrutcalc.core.detalhe_laje import detalhar_laje
+from estrutcalc.core.detalhe_pilar import detalhar_pilar
+from estrutcalc.core.detalhe_portico import detalhar_portico
+from estrutcalc.core.detalhe_viga import detalhar_viga_resultado
+from estrutcalc.core.elemento_sapata import elemento_sapata
 from estrutcalc.core.desenho_utilizacao import desenhar_utilizacao
 from estrutcalc.core.calculo_pilar import ResultadoPilarCalc
 from estrutcalc.core.calculo_portico import COMBINACOES_ELU, ResultadoPortico
@@ -127,6 +134,30 @@ def _figura_laje(r: ResultadoLajeCalc) -> io.BytesIO:
     return _png(fig)
 
 
+def _blocos_detalhamento(obter, est) -> list:
+    """Seção 'Detalhamento e quadro de ferros'; `obter()` devolve um ElementoDetalhado ou uma lista deles."""
+    blocos = [_p("Detalhamento e quadro de ferros", est.h2)]
+    try:
+        r = obter()
+    except ValueError as e:
+        return blocos + [_p(f"Sem detalhamento: {e}", est.aviso)]
+    for e in (r if isinstance(r, list) else [r]):
+        blocos.append(_p(f"{e.nome} ({e.tipo})", est.h3))
+        if not e.ferros:
+            blocos += [_p(a, est.aviso) for a in e.avisos] or [_p("Sem ferros.", est.n)]
+            continue
+        linhas = [["Pos.", "φ (mm)", "Qtd.", "C. unit. (m)", "C. total (m)", "Peso (kg)"]]
+        linhas += [[q["pos"], f"{q['bitola_mm']:g}", str(q["n"]), f"{q['comp']:.2f}", f"{q['total']:.2f}",
+                    f"{q['peso']:.1f}"] for q in e.quadro()]
+        linhas.append(["Total", "", "", "", "", f"{e.peso_aco:.1f}"])
+        t = Table([[_p(c, est.n) for c in lin] for lin in linhas], colWidths=[2 * cm, 2.4 * cm, 2 * cm, 3.2 * cm, 3.2 * cm, 2.6 * cm])
+        t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.3, colors.grey)]))
+        blocos += [t, _p(f"Concreto {e.concreto_m3:.3f} m³ · fôrma {e.forma_m2:.2f} m² (valores de memória: confira as "
+                         "regras de ancoragem e espaçamento no docs/CONFERENCIA-NORMAS.md).", est.pequeno)]
+        blocos += [_p(a, est.aviso) for a in e.avisos]
+    return blocos
+
+
 def gerar_memoria(projeto: Projeto, calculo: ResultadoCalculo, caminho_pdf: str) -> None:
     est = _estilos()
     v, s = projeto.viga, projeto.secao
@@ -158,7 +189,7 @@ def gerar_memoria(projeto: Projeto, calculo: ResultadoCalculo, caminho_pdf: str)
                    f"cortante máximo Vd = {calculo.vd / 1e3:.2f} kN", est.n),
                 Image(_figura_diagramas(calculo), width=16 * cm, height=13.8 * cm),
                 _p("4. Verificações e dimensionamento", est.h2),
-                *_blocos_checks(calculo.checks_por_grupo, est), Spacer(1, 10), _p(AVISO, est.aviso)]
+                *_blocos_checks(calculo.checks_por_grupo, est), *_blocos_detalhamento(lambda: detalhar_viga_resultado(projeto, calculo), est), Spacer(1, 10), _p(AVISO, est.aviso)]
     _salvar(historia, caminho_pdf, "Memória de cálculo — EstrutCALC")
 
 
@@ -185,7 +216,7 @@ def gerar_memoria_laje(calculo: ResultadoLajeCalc, caminho_pdf: str) -> None:
                    f"flecha elástica máxima = {calculo.flecha_max * 1000:.2f} mm", est.n),
                 Image(_figura_laje(calculo), width=16 * cm, height=5.8 * cm),
                 _p("4. Verificações e dimensionamento", est.h2),
-                *_blocos_checks(calculo.checks_por_grupo, est), Spacer(1, 10), _p(AVISO, est.aviso)]
+                *_blocos_checks(calculo.checks_por_grupo, est), *_blocos_detalhamento(lambda: detalhar_laje(calculo), est), Spacer(1, 10), _p(AVISO, est.aviso)]
     _salvar(historia, caminho_pdf, "Memória de cálculo de laje — EstrutCALC")
 
 
@@ -237,7 +268,7 @@ def gerar_memoria_pilar(calculo: ResultadoPilarCalc, caminho_pdf: str) -> None:
         historia += [_p("3. Seção e diagramas de interação", est.h2),
                      Image(_figura_pilar(calculo), width=16 * cm, height=6.2 * cm)]
     historia += [_p("4. Verificações e dimensionamento", est.h2),
-                 *_blocos_checks(calculo.checks_por_grupo, est), Spacer(1, 10), _p(AVISO, est.aviso)]
+                 *_blocos_checks(calculo.checks_por_grupo, est), *_blocos_detalhamento(lambda: detalhar_pilar(calculo), est), Spacer(1, 10), _p(AVISO, est.aviso)]
     _salvar(historia, caminho_pdf, "Memória de cálculo de pilar — EstrutCALC")
 
 
@@ -287,7 +318,7 @@ def gerar_memoria_portico(calculo: ResultadoPortico, caminho_pdf: str) -> None:
     t2 = Table(linhas_p)
     t2.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.3, colors.grey)]))
     historia += [t2, _p("5. Verificações detalhadas", est.h2), *_blocos_checks(calculo.checks_por_grupo, est),
-                 Spacer(1, 10), _p(AVISO, est.aviso)]
+                 *_blocos_detalhamento(lambda: detalhar_portico(calculo), est), Spacer(1, 10), _p(AVISO, est.aviso)]
     if len(calculo.avisos) > 1:
         historia += [_p("Avisos: " + " ".join(calculo.avisos[1:]), est.pequeno)]
     _salvar(historia, caminho_pdf, "Memória de cálculo de pórtico — EstrutCALC")
@@ -414,3 +445,61 @@ def gerar_memoria_alvenaria(calculo: ResultadoAlvenaria, caminho_pdf: str) -> No
                 _p(veredito, est.n), _p("4. Verificações", est.h2), *_blocos_checks(calculo.checks_por_grupo, est),
                 Spacer(1, 10), _p(AVISO, est.aviso)]
     _salvar(historia, caminho_pdf, "Memória de cálculo de parede de alvenaria — EstrutCALC")
+
+
+def _figura_sapata(r: ResultadoSapata) -> io.BytesIO:
+    fig = Figure(figsize=(7.2, 3.2), layout="constrained")
+    desenhar_planta(fig.add_subplot(1, 2, 1), r)
+    desenhar_utilizacao(fig.add_subplot(1, 2, 2), r.utilizacao or {"(sem verificações)": 0.0})
+    return _png(fig)
+
+
+def gerar_memoria_sapata(calculo: ResultadoSapata, caminho_pdf: str) -> None:
+    est = _estilos()
+    sp = calculo.sapata
+    dados = [["Pilar ap × bp (cm)", f"{sp.ap * 100:g} × {sp.bp * 100:g}"],
+             ["Cargas Nk / Mkx / Mky (kN, kN·m)", f"{sp.nk / 1e3:g} / {sp.mkx / 1e3:g} / {sp.mky / 1e3:g}"],
+             ["Horizontais Hkx / Hky (kN)", f"{sp.hkx / 1e3:g} / {sp.hky / 1e3:g}"],
+             ["Solo: σadm (MPa), prof. (m), γ (kN/m³)", f"{sp.sigma_adm_MPa:g}, {sp.prof:g}, {sp.gamma_solo / 1e3:g}"],
+             ["Materiais", f"fck = {sp.fck_MPa:g} MPa; fyk = {sp.fyk_MPa:g} MPa; cobrimento {sp.cobrimento * 100:g} cm; "
+                           f"γf = {sp.gamma_f:g}"],
+             ["Sapata adotada A × B × h (cm)", f"{calculo.A * 100:g} × {calculo.B * 100:g} × {calculo.h * 100:g}"],
+             ["Armadura", f"N1: {calculo.armadura_x['n']} φ {calculo.armadura_x['bitola_mm']:g} c/ "
+                          f"{calculo.armadura_x['espac'] * 100:.1f} cm; N2: {calculo.armadura_y['n']} φ "
+                          f"{calculo.armadura_y['bitola_mm']:g} c/ {calculo.armadura_y['espac'] * 100:.1f} cm"]]
+    veredito = "ATENDE a todas as verificações." if calculo.ok else "NÃO ATENDE: ver verificações marcadas."
+    historia = [_p("EstrutCALC — Memória de cálculo de sapata isolada", est.h1),
+                _p(f"Sapata: {sp.nome} · Data: {date.today():%d/%m/%Y}", est.n), Spacer(1, 4), _p(AVISO, est.aviso),
+                _p("1. Dados de entrada", est.h2), _tabela(dados, est),
+                _p("2. Hipóteses e normas — ATENÇÃO", est.h2),
+                _p("Sapata isolada de concreto armado, ABNT NBR 6122 e NBR 6118. Os textos das normas não foram "
+                   "acessados: todas as verificações trazem a etiqueta '(de memória; conferir)'. Sapata rígida pelo "
+                   "método das bielas; flexível por flexão na seção a 0,15·ap da face do pilar e punção. Tensões "
+                   "lineares, com contato parcial triangular só para excentricidade em uma direção. Peso próprio e do "
+                   "solo sobre a sapata somados a Nk. Armadura com momento: Nd equivalente = γf·σmax·A·B (conservador).",
+                   est.n),
+                _p("3. Planta e aproveitamento", est.h2), Image(_figura_sapata(calculo), width=16 * cm, height=7.1 * cm),
+                _p(veredito, est.n), _p("4. Verificações", est.h2), *_blocos_checks(calculo.checks_por_grupo, est),
+                *_blocos_detalhamento(lambda: elemento_sapata(calculo), est), Spacer(1, 10), _p(AVISO, est.aviso)]
+    _salvar(historia, caminho_pdf, "Memória de cálculo de sapata isolada — EstrutCALC")
+
+
+def gerar_memoria_fundacao(titulo: str, dados: dict, calculo, caminho_pdf: str, desenhar, obter_elemento) -> None:
+    """Memória de uma fundação da fase 2: dados (SI), figura, verificações e quadro de ferros."""
+    est = _estilos()
+    nome = dados.get("nome", titulo)
+    linhas = [[k, f"{v:g}" if isinstance(v, float) else str(v)] for k, v in dados.items() if k != "nome"]
+    fig = Figure(figsize=(7.2, 3.2), layout="constrained")
+    desenhar(fig, calculo)
+    veredito = "ATENDE a todas as verificações." if calculo.ok else "NÃO ATENDE: ver verificações marcadas."
+    historia = [_p(f"EstrutCALC — Memória de cálculo de {titulo}", est.h1),
+                _p(f"Elemento: {nome} · Data: {date.today():%d/%m/%Y}", est.n), Spacer(1, 4), _p(AVISO, est.aviso),
+                _p("1. Dados de entrada (SI: m, N, N·m, Pa; fck e fyk em MPa)", est.h2), _tabela(linhas, est),
+                _p("2. Hipóteses e normas — ATENÇÃO", est.h2),
+                _p("ABNT NBR 6122 e NBR 6118. Os textos das normas não foram acessados: todas as verificações trazem a etiqueta "
+                   "'(de memória; conferir)'. Reações de estacas, coeficiente de reação do solo, ângulo de atrito, coesão e cargas "
+                   "admissíveis são dados informados pelo usuário e não são calculados aqui.", est.n),
+                _p("3. Desenho e aproveitamento", est.h2), Image(_png(fig), width=16 * cm, height=7.1 * cm),
+                _p(veredito, est.n), _p("4. Verificações", est.h2), *_blocos_checks(calculo.checks_por_grupo, est),
+                *_blocos_detalhamento(lambda: obter_elemento(calculo), est), Spacer(1, 10), _p(AVISO, est.aviso)]
+    _salvar(historia, caminho_pdf, f"Memória de cálculo de {titulo} — EstrutCALC")

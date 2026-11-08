@@ -51,3 +51,22 @@ def test_arquivo_antigo_sem_tipo_abre_como_permanente(tmp_path):
         c.pop("tipo", None)
     f.write_text(json.dumps(dados), encoding="utf-8")
     assert abrir(str(f)).viga.distribuidas[0].tipo == "g"
+
+
+def test_projeto_antigo_sem_sapata_abre(tmp_path):
+    f = tmp_path / "p.ecalc"
+    salvar(Projeto("P", Viga(5.0, 1e7, [Apoio(0.0, "pino"), Apoio(5.0, "rolete")], [], []), {"b": .2, "h": .5, "d": .45},
+                   25.0, "CA-50", 1000.0, 500.0), str(f))
+    dados = json.loads(f.read_text(encoding="utf-8"))
+    dados.pop("sapata", None)
+    f.write_text(json.dumps(dados), encoding="utf-8")
+    assert abrir(str(f)).sapata is None
+
+
+def test_projeto_grava_sapata(tmp_path):
+    from dataclasses import asdict
+    from estrutcalc.core.sapata import Sapata
+    f = tmp_path / "p.ecalc"
+    salvar(Projeto("P", Viga(5.0, 1e7, [Apoio(0.0, "pino"), Apoio(5.0, "rolete")], [], []), {"b": .2, "h": .5, "d": .45},
+                   25.0, "CA-50", 1000.0, 500.0, sapata=asdict(Sapata(nk=900e3))), str(f))
+    assert abrir(str(f)).sapata["nk"] == 900e3

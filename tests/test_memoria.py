@@ -109,3 +109,34 @@ def test_memoria_da_alvenaria_traz_etiquetas(tmp_path):
     texto = " ".join(_texto(str(f)).split())
     assert "alvenaria estrutural" in texto and "NBR 16868-1:2020" in texto
     assert "confirmado" in texto and "conferir" in texto and "engenheiro responsável" in texto
+
+
+def test_memoria_da_sapata_traz_etiquetas(tmp_path):
+    from estrutcalc.core.calculo_sapata import calcular_sapata
+    from estrutcalc.core.sapata import Sapata
+    from estrutcalc.report.memoria import gerar_memoria_sapata
+    f = tmp_path / "sap.pdf"
+    gerar_memoria_sapata(calcular_sapata(Sapata()), str(f))
+    texto = " ".join(_texto(str(f)).split())
+    assert f.read_bytes()[:4] == b"%PDF"
+    assert "sapata isolada" in texto and "NBR 6122" in texto and "conferir" in texto
+    assert "engenheiro responsável" in texto
+
+
+def test_memorias_trazem_quadro_de_ferros(tmp_path):
+    from estrutcalc.core.calculo import calcular_projeto, projeto_padrao
+    from estrutcalc.core.calculo_laje import calcular_laje
+    from estrutcalc.core.calculo_pilar import calcular_pilar
+    from estrutcalc.core.calculo_portico import calcular_portico
+    from estrutcalc.core.laje import Laje
+    from estrutcalc.core.pilar import Pilar
+    from estrutcalc.core.portico import Portico
+    from estrutcalc.report.memoria import gerar_memoria, gerar_memoria_laje, gerar_memoria_pilar, gerar_memoria_portico
+    p = projeto_padrao()
+    for nome, gerar, args in (("viga", gerar_memoria, (p, calcular_projeto(p))), ("laje", gerar_memoria_laje, (calcular_laje(Laje()),)),
+                              ("pilar", gerar_memoria_pilar, (calcular_pilar(Pilar()),)),
+                              ("portico", gerar_memoria_portico, (calcular_portico(Portico()),))):
+        f = tmp_path / f"{nome}.pdf"
+        gerar(*args, str(f))
+        texto = " ".join(_texto(str(f)).split())
+        assert "Detalhamento e quadro de ferros" in texto and "Peso (kg)" in texto, nome
