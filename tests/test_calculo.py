@@ -34,3 +34,19 @@ def test_continua_tem_momento_negativo():
     r = calcular_projeto(p)
     assert r.md_neg == pytest.approx(21e3 * 16 / 8, rel=1e-4)
     assert any("negativo" in g for g in r.checks_por_grupo)
+
+
+def test_balanco_gera_momento_negativo_no_apoio():
+    from estrutcalc.core.calculo import viga_de_vaos
+    p = projeto_padrao()
+    p.viga = viga_de_vaos([4.0], 2.0, "articulado")
+    r = calcular_projeto(p)
+    assert r.md_neg == pytest.approx(21e3 * 4 / 2, rel=1e-4)  # q·a²/2 no apoio
+
+
+def test_engaste_inicial_com_um_vao():
+    from estrutcalc.core.calculo import viga_de_vaos
+    p = projeto_padrao()
+    p.viga = viga_de_vaos([4.0], 0.0, "engaste")
+    r = calcular_projeto(p)
+    assert r.md_neg == pytest.approx(21e3 * 16 / 8, rel=1e-4)  # engaste-apoio: q·L²/8 no engaste

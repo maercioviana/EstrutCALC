@@ -12,3 +12,8 @@ Task 8: Ruling: ícones desenhados no próprio projeto (SVG simples) em vez de L
 Task 8: Ruling: fase 1a ignora viga.distribuidas/pontuais do arquivo; carga vem de g e q (kN/m) em todo o comprimento; fissuração (ELS-W) adiada, flecha elástica informativa — custo: itens da seção 11 do spec ficam para fase 1b
 Task 8: complete (pytest 9 UI tests passed; capturas em docs/; texto das capturas aparece como quadrados só porque o modo offscreen não tem fontes)
 Task 9: Ruling: gerar_memoria(projeto, calculo: ResultadoCalculo, caminho_pdf) — ResultadoCalculo já contém os checks; assinatura do plano tinha parâmetros redundantes — custo: nenhum
+Task 9: complete (pytest 53 passed, 1 xpassed)
+Task 10: complete (build ok, dist/EstrutCALC/EstrutCALC.exe abre e mostra a janela; pytest 55 passed, 1 xpassed)
+Final review: self-review (no subagent dispatched: user pediu tudo em uma sessão e o ambiente restringe subagentes sem pedido) — Review Focus coberto por testes: sem carga, balanço, engaste, seção insuficiente, fck>50, entradas inválidas, arquivo corrompido, UI offscreen
+Final: minor (deferred): ELS-W (fissuração) e flecha com inércia fissurada não implementados; fase 1b (desenho com mouse) pendente
+Final: minor (deferred): fórmulas e coeficientes da NBR 6118:2023/8681 (fct, Ecs, ρmin, ψ2, cisalhamento) escritos de memória; o autor deve conferir
