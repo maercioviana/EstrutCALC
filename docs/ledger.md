@@ -36,3 +36,10 @@ Fase 4: Ruling: rigidez bruta (Ecs·I) e estrutura tratada como indeslocável; �
 Fase 4: Ruling: pilares dimensionados nas 3 combinações candidatas (maior N, maior M, maior excentricidade) e calcular_pilar passou a usar busca binária — evita ~80 dimensionamentos por pórtico — custo: a menor armadura pode não ser exatamente a mínima, mas passa
 Fase 4: Ruling: ψ0 q=0,5 e vento=0,6, γ=1,4 e limite H/1700 de memória — o autor confere
 Final: minor (deferred): cargas de vento só como forças nodais no pilar da esquerda; sem cargas pontuais nas vigas pela interface; deslocamento lateral informativo usa vento característico; relatório de pórtico sem detalhamento de armadura longitudinal por barra
+Fase 5 (aço NBR 8800): complete (pytest 238 passed, 1 xpassed; build ok; captura docs/captura-aco.png)
+Fase 5: Ruling: fórmulas da NBR 8800 na formulação de 2008, centralizadas em PARAMETROS; o texto da edição 2024 não foi acessado e a pesquisa não achou os limites novos (só que mudaram limites de esbeltez/classificação) — o autor deve conferir e ajustar — custo: resultados podem diferir do texto 2024, principalmente na classificação de seções
+Fase 5: Ruling: perfil I definido por d, bf, tf, tw (sem catálogo de perfis laminados) — não consigo reproduzir tabelas de memória; raios de concordância ignorados — custo: propriedades de laminados ligeiramente conservadoras
+Fase 5: Ruling: campo do Projeto chamado barra_aco (e não aco) porque já existe Projeto.aco (aço da armadura) — colisão pega pelos testes antes de ir ao ar
+Fase 5: Ruling: teste de continuidade FLT em Lr com tolerância 1% — a norma usa a constante aproximada 0,039 em Mcr, então Mcr(λr) ≈ Mr (0,2%)
+Fase 5: Ruling: tabela F.1 aplicada ao I laminado/soldado; alma comprimida com Q usa σ = fy (conservador) — custo: Qa levemente menor
+Final: minor (deferred): sem catálogo de perfis (W/HP/VS), sem barras de seção composta, sem ligações, sem alma esbelta (anexo H), sem flexão em perfis U/L/tubos, sem estabilidade global; flexão oblíqua e Cb manual (assistente só para viga biapoiada com carga uniforme)
