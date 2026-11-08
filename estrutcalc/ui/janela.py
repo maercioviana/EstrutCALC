@@ -23,6 +23,7 @@ from estrutcalc.core.calculo_alvenaria import ResultadoAlvenaria, calcular_pared
 from estrutcalc.core.parede_alvenaria import ParedeAlvenaria
 from estrutcalc.core import cena3d
 from estrutcalc.io import dxf as io_dxf, ifc as io_ifc
+from estrutcalc.bridge import ingetrazo as ponte
 from estrutcalc.core.calculo_madeira import ResultadoMadeira, calcular_barra_madeira
 from estrutcalc.core.calculo_aco import ResultadoAco, calcular_barra_aco
 from estrutcalc.io.projeto import ErroProjeto, Projeto, abrir, salvar
@@ -76,6 +77,7 @@ class JanelaPrincipal(QMainWindow):
         self.ultimo_resultado_madeira: ResultadoMadeira | None = None
         self.ultimo_resultado_alvenaria: ResultadoAlvenaria | None = None
         self.cena: list = []
+        self.cliente_ingetrazo = ponte.ClienteIngeTrazo()
         self.caminho_atual: str | None = None
         self.tema = "claro"
         self.pilha_desfazer = QUndoStack(self)
@@ -127,6 +129,11 @@ class JanelaPrincipal(QMainWindow):
         self.painel_3d.importar_dxf_pedido.connect(self._dialogo_importar_dxf)
         self.painel_3d.exportar_ifc_pedido.connect(self._dialogo_exportar_ifc)
         self.painel_3d.exportar_dxf_pedido.connect(self._dialogo_exportar_dxf)
+        self.painel_3d.testar_ingetrazo_pedido.connect(self.testar_ingetrazo)
+        self.painel_3d.enviar_ingetrazo_pedido.connect(self.enviar_ao_ingetrazo)
+        self.painel_3d.ler_ingetrazo_pedido.connect(self.ler_do_ingetrazo)
+        self.painel_3d.capturar_ingetrazo_pedido.connect(self.capturar_ingetrazo)
+        self.painel_3d.desfazer_ingetrazo_pedido.connect(self.desfazer_ingetrazo)
         self.abas.addTab(self.painel_3d, "3D")
         self.setCentralWidget(self.abas)
 
@@ -618,6 +625,59 @@ class JanelaPrincipal(QMainWindow):
             self.mostrar_erro(str(e))
             return
         self.statusBar().showMessage(f"DXF ({vista}) gravado em {caminho}", 6000)
+
+    # ---------- ponte do IngeTrazo ----------
+    def testar_ingetrazo(self):
+        try:
+            r = self.cliente_ingetrazo.consultar_modelo()
+        except ponte.ErroIngeTrazo as e:
+            self.mostrar_erro(str(e))
+            return
+        nomes = ", ".join(r.get("group_names", [])) if isinstance(r, dict) else ""
+        self.painel_resultados.setHtml(f"<h3>IngeTrazo conectado</h3><p>Grupos no modelo aberto: {nomes or 'nenhum'}.</p>")
+        self.statusBar().showMessage("IngeTrazo conectado.", 4000)
+
+    def enviar_ao_ingetrazo(self):
+        cena = self._cena_para_exportar()
+        if cena is None:
+            return
+        try:
+            r = self.cliente_ingetrazo.executar_python(ponte.codigo_para_cena(cena))
+        except (ponte.ErroIngeTrazo, ValueError) as e:
+            self.mostrar_erro(str(e))
+            return
+        if isinstance(r, dict) and r.get("error"):
+            self.mostrar_erro(f"O IngeTrazo recusou o código: {r['error']}")
+            return
+        self.statusBar().showMessage(
+            f"{len(cena)} elementos enviados ao IngeTrazo (Ctrl+Z lá desfaz o envio inteiro).", 8000)
+
+    def ler_do_ingetrazo(self):
+        try:
+            grupos = ponte.grupos_de_resultado(self.cliente_ingetrazo.executar_python(ponte.codigo_para_ler_modelo()))
+        except ponte.ErroIngeTrazo as e:
+            self.mostrar_erro(str(e))
+            return
+        grupos = [g for g in grupos if not g.nome.startswith(ponte.PREFIXO)]
+        avisos = [] if grupos else ["O modelo do IngeTrazo não tem grupos com geometria (além dos enviados pelo EstrutCALC)."]
+        self._definir_cena(ponte.elementos_de_grupos(grupos), avisos)
+
+    def capturar_ingetrazo(self):
+        try:
+            r = self.cliente_ingetrazo.captura_de_tela()
+        except ponte.ErroIngeTrazo as e:
+            self.mostrar_erro(str(e))
+            return
+        if not (isinstance(r, dict) and self.painel_3d.mostrar_imagem(r.get("path", ""))):
+            self.mostrar_erro("A captura de tela do IngeTrazo não pôde ser carregada.")
+
+    def desfazer_ingetrazo(self):
+        try:
+            self.cliente_ingetrazo.desfazer()
+        except ponte.ErroIngeTrazo as e:
+            self.mostrar_erro(str(e))
+            return
+        self.statusBar().showMessage("Passo desfeito no IngeTrazo.", 4000)
 
     def _dialogo_importar_ifc(self):
         c, _ = QFileDialog.getOpenFileName(self, "Importar IFC", "", "IFC (*.ifc)")

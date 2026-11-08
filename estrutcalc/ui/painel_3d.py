@@ -3,7 +3,8 @@ import numpy as np
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QGroupBox, QHBoxLayout, QLabel, QPushButton,
                                QSplitter, QVBoxLayout, QWidget)
 
@@ -20,6 +21,11 @@ class Painel3D(QWidget):
     importar_dxf_pedido = Signal()
     exportar_ifc_pedido = Signal()
     exportar_dxf_pedido = Signal(str)
+    enviar_ingetrazo_pedido = Signal()
+    ler_ingetrazo_pedido = Signal()
+    capturar_ingetrazo_pedido = Signal()
+    desfazer_ingetrazo_pedido = Signal()
+    testar_ingetrazo_pedido = Signal()
 
     def __init__(self):
         super().__init__()
@@ -56,6 +62,19 @@ class Painel3D(QWidget):
             b = QPushButton(rotulo)
             b.clicked.connect(lambda _=False, v=vista: self.exportar_dxf_pedido.emit(v))
             form.addRow(b)
+        caixa_ing = QGroupBox("IngeTrazo (ponte de IA, 127.0.0.1:4763)")
+        form_ing = QFormLayout(caixa_ing)
+        for rotulo, sinal in (("Testar conexão", self.testar_ingetrazo_pedido),
+                              ("Enviar cena ao IngeTrazo", self.enviar_ingetrazo_pedido),
+                              ("Ler modelo do IngeTrazo (caixas envolventes)", self.ler_ingetrazo_pedido),
+                              ("Capturar tela do IngeTrazo", self.capturar_ingetrazo_pedido),
+                              ("Desfazer o último passo no IngeTrazo", self.desfazer_ingetrazo_pedido)):
+            b = QPushButton(rotulo)
+            b.clicked.connect(lambda _=False, s=sinal: s.emit())
+            form_ing.addRow(b)
+        self.rotulo_imagem = QLabel()
+        self.rotulo_imagem.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        form_ing.addRow(self.rotulo_imagem)
         self.rotulo_info = QLabel("Cena vazia.")
         self.rotulo_info.setWordWrap(True)
 
@@ -63,6 +82,7 @@ class Painel3D(QWidget):
         col = QVBoxLayout(coluna)
         col.addWidget(caixa_modulos)
         col.addWidget(caixa_io)
+        col.addWidget(caixa_ing)
         col.addWidget(self.rotulo_info)
         col.addStretch(1)
         self.canvas = FigureCanvasQTAgg(Figure(figsize=(7, 6)))
@@ -73,6 +93,13 @@ class Painel3D(QWidget):
         raiz = QVBoxLayout(self)
         raiz.addWidget(divisor)
         self.desenhar([])
+
+    def mostrar_imagem(self, caminho: str) -> bool:
+        pix = QPixmap(caminho)
+        if pix.isNull():
+            return False
+        self.rotulo_imagem.setPixmap(pix.scaledToWidth(300, Qt.TransformationMode.SmoothTransformation))
+        return True
 
     def modulos_marcados(self) -> list[str]:
         return [n for n, c in self.caixas.items() if c.isChecked()]
