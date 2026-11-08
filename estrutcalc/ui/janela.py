@@ -19,6 +19,8 @@ from estrutcalc.core.calculo_portico import ResultadoPortico, calcular_portico
 from estrutcalc.core.portico import Portico
 from estrutcalc.core.barra_aco import BarraAco
 from estrutcalc.core.barra_madeira import BarraMadeira
+from estrutcalc.core.calculo_alvenaria import ResultadoAlvenaria, calcular_parede
+from estrutcalc.core.parede_alvenaria import ParedeAlvenaria
 from estrutcalc.core.calculo_madeira import ResultadoMadeira, calcular_barra_madeira
 from estrutcalc.core.calculo_aco import ResultadoAco, calcular_barra_aco
 from estrutcalc.io.projeto import ErroProjeto, Projeto, abrir, salvar
@@ -26,6 +28,7 @@ from estrutcalc.ui.diagramas import VistaDiagramas
 from estrutcalc.ui.icones import icone
 from estrutcalc.ui.painel_laje import PainelLaje
 from estrutcalc.ui.painel_aco import PainelAco
+from estrutcalc.ui.painel_alvenaria import PainelAlvenaria
 from estrutcalc.ui.painel_madeira import PainelMadeira
 from estrutcalc.ui.painel_pilar import PainelPilar
 from estrutcalc.ui.painel_portico import PainelPortico
@@ -68,6 +71,7 @@ class JanelaPrincipal(QMainWindow):
         self.ultimo_resultado_portico: ResultadoPortico | None = None
         self.ultimo_resultado_aco: ResultadoAco | None = None
         self.ultimo_resultado_madeira: ResultadoMadeira | None = None
+        self.ultimo_resultado_alvenaria: ResultadoAlvenaria | None = None
         self.caminho_atual: str | None = None
         self.tema = "claro"
         self.pilha_desfazer = QUndoStack(self)
@@ -109,6 +113,9 @@ class JanelaPrincipal(QMainWindow):
         self.painel_madeira = PainelMadeira()
         self.painel_madeira.calcular_pedido.connect(self.calcular_madeira)
         self.abas.addTab(self.painel_madeira, "Madeira")
+        self.painel_alvenaria = PainelAlvenaria()
+        self.painel_alvenaria.calcular_pedido.connect(self.calcular_alvenaria)
+        self.abas.addTab(self.painel_alvenaria, "Alvenaria")
         self.setCentralWidget(self.abas)
 
     def _criar_propriedades(self):
@@ -228,6 +235,7 @@ class JanelaPrincipal(QMainWindow):
         pdf_portico = A("Memória de cálculo do pórtico (PDF)…", "pdf", None, self._dialogo_relatorio_portico)
         pdf_aco = A("Memória de cálculo da barra de aço (PDF)…", "pdf", None, self._dialogo_relatorio_aco)
         pdf_madeira = A("Memória de cálculo da peça de madeira (PDF)…", "pdf", None, self._dialogo_relatorio_madeira)
+        pdf_alv = A("Memória de cálculo da parede de alvenaria (PDF)…", "pdf", None, self._dialogo_relatorio_alvenaria)
         claro = A("Tema claro", "tema", None, lambda: self.definir_tema("claro"))
         escuro = A("Tema escuro", "tema", None, lambda: self.definir_tema("escuro"))
         sobre = A("Sobre o EstrutCALC", None, None, self._sobre)
@@ -246,7 +254,7 @@ class JanelaPrincipal(QMainWindow):
         menu("Cargas", [T["pontual"], T["distribuida"]])
         menu("Calcular", [calc])
         menu("Resultados", [diag, plan, verif])
-        menu("Relatório", [pdf, pdf_laje, pdf_pilar, pdf_portico, pdf_aco, pdf_madeira])
+        menu("Relatório", [pdf, pdf_laje, pdf_pilar, pdf_portico, pdf_aco, pdf_madeira, pdf_alv])
         menu("Ver", [claro, escuro])
         menu("Ajuda", [sobre])
         for nome, acoes in (("Arquivo", [novo, abrir_a, salvar_a]), ("Desenho", [T[n] for n in FERRAMENTAS]),
@@ -509,7 +517,36 @@ class JanelaPrincipal(QMainWindow):
         if c:
             self.gerar_relatorio_madeira(c)
 
+    def calcular_alvenaria(self):
+        self.ultimo_resultado_alvenaria = None
+        try:
+            r = calcular_parede(self.painel_alvenaria.ler())
+        except ValueError as e:
+            self.mostrar_erro(str(e))
+            return
+        self.ultimo_resultado_alvenaria = r
+        self.painel_alvenaria.desenhar(r)
+        self.painel_resultados.setHtml(html_resultados(r.checks_por_grupo))
+        self.statusBar().showMessage("Parede de alvenaria verificada.", 4000)
+
+    def gerar_relatorio_alvenaria(self, caminho: str):
+        if self.ultimo_resultado_alvenaria is None:
+            self.calcular_alvenaria()
+        if self.ultimo_resultado_alvenaria is None:
+            return
+        from estrutcalc.report.memoria import gerar_memoria_alvenaria
+        gerar_memoria_alvenaria(self.ultimo_resultado_alvenaria, caminho)
+        self.statusBar().showMessage(f"Memória da parede gerada em {caminho}", 6000)
+
+    def _dialogo_relatorio_alvenaria(self):
+        c, _ = QFileDialog.getSaveFileName(self, "Gerar memória de cálculo da parede de alvenaria",
+                                           f"{self.painel_alvenaria.campo_nome.text()}.pdf", "PDF (*.pdf)")
+        if c:
+            self.gerar_relatorio_alvenaria(c)
+
     def calcular(self):
+        if self.abas.currentWidget() is self.painel_alvenaria:
+            return self.calcular_alvenaria()
         if self.abas.currentWidget() is self.painel_madeira:
             return self.calcular_madeira()
         if self.abas.currentWidget() is self.painel_aco:
@@ -547,6 +584,8 @@ class JanelaPrincipal(QMainWindow):
         self.painel_aco.escrever(BarraAco())
         self.ultimo_resultado_madeira = None
         self.painel_madeira.escrever(BarraMadeira())
+        self.ultimo_resultado_alvenaria = None
+        self.painel_alvenaria.escrever(ParedeAlvenaria())
         self._aplicar(projeto_padrao())
 
     def salvar_projeto(self, caminho: str):
@@ -555,7 +594,8 @@ class JanelaPrincipal(QMainWindow):
         try:
             salvar(replace(self.projeto, laje=self.painel_laje.para_dict(), pilar=self.painel_pilar.para_dict(),
                                   portico=self.painel_portico.para_dict(), barra_aco=self.painel_aco.para_dict(),
-                                  barra_madeira=self.painel_madeira.para_dict()), caminho)
+                                  barra_madeira=self.painel_madeira.para_dict(),
+                                  parede_alvenaria=self.painel_alvenaria.para_dict()), caminho)
         except ErroProjeto as e:
             self.mostrar_erro(str(e))
             return
@@ -576,8 +616,11 @@ class JanelaPrincipal(QMainWindow):
         self.ultimo_resultado_portico = None
         self.ultimo_resultado_aco = None
         self.ultimo_resultado_madeira = None
+        self.ultimo_resultado_alvenaria = None
         laje, pilar, portico, aco, madeira = p.laje, p.pilar, p.portico, p.barra_aco, p.barra_madeira
-        p = replace(p, laje=None, pilar=None, portico=None, barra_aco=None, barra_madeira=None)
+        alvenaria = p.parede_alvenaria
+        p = replace(p, laje=None, pilar=None, portico=None, barra_aco=None, barra_madeira=None,
+                    parede_alvenaria=None)
         self._aplicar(p)
         if laje:
             self.painel_laje.de_dict(laje)
@@ -589,6 +632,8 @@ class JanelaPrincipal(QMainWindow):
             self.painel_aco.de_dict(aco)
         if madeira:
             self.painel_madeira.de_dict(madeira)
+        if alvenaria:
+            self.painel_alvenaria.de_dict(alvenaria)
 
     def gerar_relatorio(self, caminho: str):
         if self.ultimo_resultado is None:

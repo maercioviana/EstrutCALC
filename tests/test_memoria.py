@@ -98,3 +98,14 @@ def test_memoria_da_madeira_traz_o_aviso_de_edicoes(tmp_path):
     assert "peça de madeira" in texto and "7190-1:2022" in texto and "cancelada" in texto
     assert "Cisalhamento" in texto or "cisalhamento" in texto
     assert "engenheiro responsável" in texto
+
+
+def test_memoria_da_alvenaria_traz_etiquetas(tmp_path):
+    from estrutcalc.core.calculo_alvenaria import calcular_parede
+    from estrutcalc.core.parede_alvenaria import ParedeAlvenaria
+    from estrutcalc.report.memoria import gerar_memoria_alvenaria
+    f = tmp_path / "alv.pdf"
+    gerar_memoria_alvenaria(calcular_parede(ParedeAlvenaria()), str(f))
+    texto = " ".join(_texto(str(f)).split())
+    assert "alvenaria estrutural" in texto and "NBR 16868-1:2020" in texto
+    assert "confirmado" in texto and "conferir" in texto and "engenheiro responsável" in texto

@@ -25,6 +25,7 @@ class Projeto:
     portico: dict | None = None  # dados do pórtico (opcional)
     barra_aco: dict | None = None  # dados da barra de aço estrutural (opcional)
     barra_madeira: dict | None = None  # dados da peça de madeira (opcional)
+    parede_alvenaria: dict | None = None  # dados da parede de alvenaria (opcional)
 
 
 def salvar(projeto: Projeto, caminho: str) -> None:
@@ -54,6 +55,6 @@ def abrir(caminho: str) -> Projeto:
                     [CargaPontual(**c) for c in v["pontuais"]])
         return Projeto(dados["nome"], viga, dados["secao"], dados["fck_MPa"], dados["aco"],
                        dados["cargas_g"], dados["cargas_q"], dados.get("laje"), dados.get("pilar"), dados.get("portico"), dados.get("barra_aco"),
-                       dados.get("barra_madeira"))
+                       dados.get("barra_madeira"), dados.get("parede_alvenaria"))
     except (KeyError, TypeError) as e:
         raise ErroProjeto("O arquivo de projeto está incompleto ou danificado.") from e

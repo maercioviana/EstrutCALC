@@ -18,6 +18,7 @@ from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Tabl
 from estrutcalc.core.calculo import AVISO, ResultadoCalculo
 from estrutcalc.core.calculo_laje import ROTULO_BORDA, ResultadoLajeCalc
 from estrutcalc.core.calculo_aco import ResultadoAco
+from estrutcalc.core.calculo_alvenaria import ResultadoAlvenaria
 from estrutcalc.core.calculo_madeira import ResultadoMadeira
 from estrutcalc.core.desenho_utilizacao import desenhar_utilizacao
 from estrutcalc.core.calculo_pilar import ResultadoPilarCalc
@@ -382,3 +383,41 @@ def gerar_memoria_madeira(calculo: ResultadoMadeira, caminho_pdf: str) -> None:
                 _p(veredito, est.n), _p("4. Verificações", est.h2), *_blocos_checks(calculo.checks_por_grupo, est),
                 Spacer(1, 10), _p(AVISO, est.aviso)]
     _salvar(historia, caminho_pdf, "Memória de cálculo de peça de madeira — EstrutCALC")
+
+
+def _figura_alvenaria(r: ResultadoAlvenaria) -> io.BytesIO:
+    from matplotlib.patches import Rectangle
+    fig = Figure(figsize=(7.2, 3.0), layout="constrained")
+    p = r.parede
+    ax = fig.add_subplot(1, 2, 1)
+    ax.add_patch(Rectangle((0, 0), p.L, p.h, facecolor="#e2b9a0", edgecolor="#8a4b2b"))
+    ax.set_xlim(-0.2, p.L + 0.2)
+    ax.set_ylim(-0.2, p.h + 0.2)
+    ax.set_aspect("equal")
+    ax.set_title(f"Parede {p.L:g} × {p.h:g} m, t = {p.t * 100:g} cm", fontsize=8)
+    desenhar_utilizacao(fig.add_subplot(1, 2, 2), r.utilizacao or {"(sem esforços)": 0.0})
+    return _png(fig)
+
+
+def gerar_memoria_alvenaria(calculo: ResultadoAlvenaria, caminho_pdf: str) -> None:
+    est = _estilos()
+    p = calculo.parede
+    dados = [["Parede L × t × h (m, cm, m)", f"{p.L:g} × {p.t * 100:g} × {p.h:g}; topo {p.topo}"],
+             ["Tipo", "armada (d = %g m, fyk = %g MPa)" % (p.d, p.fyk_MPa) if p.armada else "não armada"],
+             ["Unidade / argamassamento", f"{p.material} / {p.argamassamento}"],
+             ["fbk / fpk informado (MPa)", f"{p.fbk_MPa:g} / {p.fpk_MPa:g}"],
+             ["Esforços Nd / Md / Vd (kN, kN·m, kN)", f"{p.nd / 1e3:g} / {p.md / 1e3:g} / {p.vd / 1e3:g}"]]
+    veredito = "ATENDE a todas as verificações." if calculo.ok else "NÃO ATENDE: ver verificações marcadas."
+    historia = [_p("EstrutCALC — Memória de cálculo de parede de alvenaria estrutural", est.h1),
+                _p(f"Parede: {p.nome} · Data: {date.today():%d/%m/%Y}", est.n), Spacer(1, 4), _p(AVISO, est.aviso),
+                _p("1. Dados de entrada", est.h2), _tabela(dados, est),
+                _p("2. Hipóteses e normas — ATENÇÃO", est.h2),
+                _p("Parede retangular de blocos, ABNT NBR 16868-1:2020. O texto da norma não foi acessado: as "
+                   "verificações trazem a etiqueta '(confirmado)' para o que foi conferido em fonte aberta que aplica a "
+                   "norma (fk = 0,70·fpk, γm = 2,0, flexo-compressão no estádio III, tabela fbk → fpk) e "
+                   "'(de memória; conferir)' para o restante (redutor de esbeltez, limite λ ≤ 24, cisalhamento, "
+                   "tensões da parede não armada). Nível de grauteamento e abas não são considerados.", est.n),
+                _p("3. Aproveitamento", est.h2), Image(_figura_alvenaria(calculo), width=16 * cm, height=6.7 * cm),
+                _p(veredito, est.n), _p("4. Verificações", est.h2), *_blocos_checks(calculo.checks_por_grupo, est),
+                Spacer(1, 10), _p(AVISO, est.aviso)]
+    _salvar(historia, caminho_pdf, "Memória de cálculo de parede de alvenaria — EstrutCALC")
