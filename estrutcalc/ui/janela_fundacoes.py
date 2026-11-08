@@ -8,7 +8,9 @@ from estrutcalc.core import fundacao_associada as fa
 from estrutcalc.core import fundacao_bloco as fb
 from estrutcalc.core import fundacao_corrida as fc
 from estrutcalc.core import fundacao_divisa as fd
+from estrutcalc.core import escada as ec
 from estrutcalc.core import fundacao_radier as fr
+from estrutcalc.core import reservatorio as rs
 from estrutcalc.ui import campos_fundacoes as cf
 from estrutcalc.ui.painel_generico import PainelGenerico
 
@@ -28,7 +30,17 @@ TIPOS = {
     "radier": SimpleNamespace(rotulo="Radier", classe=fr.Radier, campos=cf.CAMPOS_RADIER, calcular=fr.calcular_radier,
                               elemento=fr.elemento_radier, prancha=fr.montar_prancha_radier, desenhar=fr.desenhar_radier,
                               titulo="radier", botao="Dimensionar / verificar radier"),
+    "escada": SimpleNamespace(rotulo="Escada", classe=ec.Escada, campos=cf.CAMPOS_ESCADA, calcular=ec.calcular_escada,
+                              elemento=ec.elemento_escada, prancha=ec.montar_prancha_escada, desenhar=ec.desenhar_escada,
+                              titulo="escada", botao="Dimensionar / verificar escada", grupo="outros"),
+    "reservatorio": SimpleNamespace(rotulo="Reservatório", classe=rs.Reservatorio, campos=cf.CAMPOS_RESERVATORIO,
+                                    calcular=rs.calcular_reservatorio, elemento=rs.elemento_reservatorio,
+                                    prancha=rs.montar_prancha_reservatorio, desenhar=rs.desenhar_reservatorio,
+                                    titulo="reservatório", botao="Dimensionar / verificar reservatório", grupo="outros"),
 }
+for _t in TIPOS.values():
+    if not hasattr(_t, "grupo"):
+        _t.grupo = "fundacoes"
 
 
 class FundacoesMixin:
@@ -95,9 +107,11 @@ class FundacoesMixin:
             if c:
                 self.exportar_prancha_fundacao(tipo, c, o_que)
 
-    def acoes_fundacoes(self, A) -> list:
+    def acoes_fundacoes(self, A, grupo: str = "fundacoes") -> list:
         acoes = []
         for tipo, t in TIPOS.items():
+            if t.grupo != grupo:
+                continue
             acoes.append(A(f"Memória — {t.rotulo} (PDF)…", "pdf", None, lambda _=False, k=tipo: self._dialogo_fundacao(k, "memoria")))
             acoes.append(A(f"Prancha — {t.rotulo} (DXF)…", None, None, lambda _=False, k=tipo: self._dialogo_fundacao(k, "dxf")))
             acoes.append(A(f"Prancha — {t.rotulo} (PDF)…", "pdf", None, lambda _=False, k=tipo: self._dialogo_fundacao(k, "pdf")))

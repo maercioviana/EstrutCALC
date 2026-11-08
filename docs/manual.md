@@ -20,6 +20,14 @@ e verifica solo, tombamento e deslizamento. Menu **Relatório**: memória de cá
 folha A3 com planta, cortes A-A e B-B, quadro de ferros e carimbo; o DXF está em mm de papel, na escala indicada no carimbo.
 Os valores de norma são de memória e vêm etiquetados: confira em `docs/CONFERENCIA-NORMAS.md`.
 
+## Escada e reservatório
+Abas **Escada** (lance reto com patamares opcionais, biapoiada, por metro de largura) e **Reservatório** (retangular, apoiado no solo, com tampa);
+menu **Escada e reservatório** para memória e pranchas. A escada verifica Blondel, flexão, cisalhamento e flecha elástica informativa. O reservatório
+dimensiona as paredes (balanço vertical + faixas horizontais com momento de canto e tração, em três zonas de pressão), o fundo (armadura mínima, laje no
+solo) e a tampa (laje apoiada). **A fissuração (ELS-W) não está implementada:** ela é substituída por um limite prático de tensão no aço em serviço
+(150 MPa, editável), que deve ser conferido para a classe de agressividade e o wk exigido. Limites: reservatório apoiado (não elevado nem enterrado),
+sem empuxo de terra, sem cargas de vento ou sísmicas; escada de um lance biapoiado (sem lances em L/U nem escada em balanço).
+
 ## Fundações: corrida, bloco sobre estacas, associada, divisa e radier
 Cada tipo tem a sua aba (a aba **Sapata isolada** é a da fase anterior) e o menu **Fundações** gera a memória em PDF e a prancha A3 (DXF ou
 PDF) de qualquer um; todos entram na **Lista de materiais**. Campos com "0 = automático" são dimensionados pelo programa (múltiplos de 5 cm).

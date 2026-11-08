@@ -21,7 +21,7 @@ def test_abas_e_menu(janela):
     for t in TIPOS.values():
         assert t.rotulo in abas
     menu = next(m for m in janela.menuBar().actions() if m.text().replace("&", "") == "Fundações").menu()
-    assert len(menu.actions()) == 3 * len(TIPOS)
+    assert len(menu.actions()) == 3 * sum(1 for t in TIPOS.values() if t.grupo == "fundacoes")
 
 
 @pytest.mark.parametrize("tipo", list(TIPOS))
@@ -45,7 +45,7 @@ def test_materiais_incluem_fundacoes(janela, tmp_path):
     for t in TIPOS:
         janela.calcular_fundacao(t)
     tipos = {e.tipo for e in janela.elementos_calculados()}
-    assert {"sapata corrida", "bloco sobre estacas", "sapata associada", "sapata de divisa", "radier"} <= tipos
+    assert {"sapata corrida", "bloco sobre estacas", "sapata associada", "sapata de divisa", "radier", "escada", "reservatório"} <= tipos
     assert janela.exportar_materiais(str(tmp_path / "m.xlsx"), "xlsx")
     assert janela.exportar_materiais(str(tmp_path / "m.pdf"), "pdf")
 

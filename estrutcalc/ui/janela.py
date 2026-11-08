@@ -305,6 +305,7 @@ class JanelaPrincipal(FundacoesMixin, DetalhamentoMixin, QMainWindow):
         menu("Resultados", [diag, plan, verif])
         menu("Relatório", [pdf, pdf_laje, pdf_pilar, pdf_portico, pdf_aco, pdf_madeira, pdf_alv, pdf_sap, dxf_sap, pdf_pran, *pran, mat_pdf, mat_xlsx])
         menu("Fundações", self.acoes_fundacoes(A))
+        menu("Escada e reservatório", self.acoes_fundacoes(A, "outros"))
         menu("Ver", [claro, escuro])
         menu("Ajuda", [sobre])
         for nome, acoes in (("Arquivo", [novo, abrir_a, salvar_a]), ("Desenho", [T[n] for n in FERRAMENTAS]),

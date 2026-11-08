@@ -96,6 +96,14 @@ informado; viga com M = γf·N1·e e V = γf·N1; sapata de divisa tratada como 
 molas de Winkler, bordas livres, faixa com a largura do vão transversal; validada contra a solução de Hetenyi), punção de borda e canto com perímetro
 reduzido e sem alívio da pressão; momentos de transferência pilar-radier não considerados.
 
+## Escada e reservatório — tudo **M** (de memória)
+
+`core/escada.py`: n = round(lx/piso), α = atan(e/p), g = 25·(h/cosα + e/2) + revestimento no lance e 25·h + revestimento nos patamares, biapoiada com vão
+horizontal total, Blondel 0,60 ≤ 2e + p ≤ 0,64 m, flecha 5qL⁴/(384EI) com g + 0,3·q contra L/250 (informativa), distribuição ≥ 20 % da principal.
+`core/reservatorio.py`: pressão hidrostática γw·z; parede vertical em balanço M = γw·H³/6, V = γw·H²/2 (a d da base); faixas horizontais M = p·L²/12 (canto)
+e tração p·Lp/2 dividida nas duas faces em três zonas de altura H/3; tensão no aço em serviço ≤ 150 MPa (valor prático do usuário, no lugar do ELS-W: **conferir**);
+fundo no solo com armadura mínima nas duas faces; tampa pela análise de laje existente; ancoragem do vertical 40φ no fundo, emenda dos horizontais 50φ.
+
 ## Pórtico plano e 3D
 
 Rigidez bruta (Ecs·I), estrutura tratada como indeslocável (sem γz); combinações ELU (1,4g + 1,4q; com vento ψ0 = 0,6/0,5; 1,0g + 1,4w);

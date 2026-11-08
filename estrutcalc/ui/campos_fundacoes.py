@@ -69,3 +69,19 @@ CAMPOS_RADIER = ([Campo("nome", "Nome", texto=True), Campo("nx", "Pilares em x",
                   Campo("ap", "Pilar ap", "cm", 10, 300, 1, 1, CM), Campo("bp", "Pilar bp", "cm", 10, 300, 1, 1, CM),
                   Campo("kv", "Coeficiente de reação kv (INFORMADO)", "MN/m³", 0.1, 1000, 1, 5, 1e-6),
                   Campo("sigma_adm_MPa", "Tensão admissível do solo", "MPa", 0.01, 5, 3, 0.05)] + _materiais())
+
+
+CAMPOS_ESCADA = [Campo("nome", "Nome", texto=True), Campo("lx", "Projeção horizontal do lance", "m", 0.5, 30, 2, 0.1),
+                 Campo("pat_i", "Patamar inicial", "m", 0, 10, 2, 0.1), Campo("pat_f", "Patamar final", "m", 0, 10, 2, 0.1),
+                 Campo("espelho", "Espelho", "cm", 10, 25, 1, 0.5, CM), Campo("piso", "Piso (aproximado)", "cm", 20, 40, 1, 0.5, CM),
+                 Campo("largura", "Largura da escada", "m", 0.6, 5, 2, 0.1), Campo("h", "Espessura da laje", "cm", 6, 40, 1, 1, CM),
+                 Campo("g_rev", "Revestimento", "kN/m²", 0, 10, 2, 0.1, KN), Campo("q", "Carga variável q", "kN/m²", 0, 20, 2, 0.5, KN)] + _materiais()
+
+CAMPOS_RESERVATORIO = [Campo("nome", "Nome", texto=True), Campo("lx", "Lado interno x", "m", 0.5, 30, 2, 0.1),
+                       Campo("ly", "Lado interno y", "m", 0.5, 30, 2, 0.1), Campo("H", "Altura da água", "m", 0.3, 8, 2, 0.1),
+                       Campo("h_parede", "Espessura das paredes", "cm", 10, 60, 0, 1, CM), Campo("h_fundo", "Espessura do fundo", "cm", 10, 60, 0, 1, CM),
+                       Campo("h_tampa", "Espessura da tampa", "cm", 6, 30, 0, 1, CM),
+                       Campo("q_tampa", "Carga variável na tampa", "kN/m²", 0, 10, 2, 0.5, KN),
+                       Campo("g_tampa", "Revestimento da tampa", "kN/m²", 0, 5, 2, 0.1, KN),
+                       Campo("sigma_adm_MPa", "Tensão admissível do solo", "MPa", 0.01, 5, 3, 0.05),
+                       Campo("sigma_s_serv_MPa", "Limite de tensão no aço em serviço (no lugar do ELS-W)", "MPa", 50, 400, 0, 10)] + _materiais()

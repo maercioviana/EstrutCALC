@@ -108,4 +108,9 @@ Fase 2: Ruling: radier por faixas de Winkler (kv informado), faixa com largura i
 Fase 2: Ruling: sapata de divisa tratada como concêntrica sob R1 (a excentricidade é absorvida pela viga); viga de equilíbrio sobe de altura automaticamente até os estribos caberem (BITOLAS_ESTRIBO ganhou φ10)
 Fase 2: Ruling: associada com reação uniforme e sapata centrada no centro de cargas (sem momentos nos pilares); corrida/associada/radier sem efeito de momentos de pilar além dos informados
 Fase 2: minor (deferred): efeito de grupo e SPT para estacas, blocos com mais de 6 estacas, radier com cargas diferentes ou malha irregular, radier por elementos finitos, associada com 3+ pilares e viga de rigidez, sapata de divisa com viga em balanço duplo, prancha do bloco sem corte B-B
+Fase 3 (escada e reservatório): complete — abas Escada e Reservatório, menu Escada e reservatório, memória, prancha DXF/PDF e lista de materiais
+Fase 3: Ruling: reservatório só retangular apoiado no solo, com tampa; fissuração substituída por limite de tensão no aço em serviço (150 MPa, editável, de memória) porque o ELS-W não existe no programa — custo: pode subdimensionar ou superdimensionar em relação ao wk exigido
+Fase 3: Ruling: paredes por faixas (balanço vertical + faixas horizontais em 3 zonas com canto p·L²/12 e tração p·Lp/2); sem placa 3D com bordas livres; a mesma armadura horizontal por zona vale para as quatro paredes (a mais exigente)
+Fase 3: Ruling: escada de um lance biapoiado com patamares retos; nº de degraus arredondado de lx/piso; sem lances em L/U, balanço ou viga-patamar
+Fase 3: minor (deferred): reservatório elevado/enterrado/cilíndrico, empuxo de terra e subpressão, escada helicoidal ou em balanço, ELS-W e flecha fissurada, vibração
 

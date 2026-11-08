@@ -21,6 +21,7 @@ recursos de nenhum programa comercial.
 | Alvenaria | parede de blocos (NBR 16868): compressão, flexo-compressão (armada, estádio III), cisalhamento, PDF |
 | Fundações | sapata isolada (NBR 6122/6118): dimensionamento automático A × B × h, tensões no solo, tombamento, deslizamento, rígida (bielas) ou flexível (flexão e punção), armadura detalhada, PDF e **prancha em DXF e PDF** com planta, cortes e quadro de ferros |
 | Fundações (fase 2) | abas **Sapata corrida**, **Bloco sobre estacas** (1 a 6 estacas, carga admissível da estaca informada, bielas e tirantes), **Sapata associada**, **Sapata de divisa** (com viga de equilíbrio e sapata interna) e **Radier** (Winkler pelo método das faixas, kv informado): cálculo, memória em PDF, prancha A3 em DXF/PDF e entrada na lista de materiais |
+| Escada e reservatório | abas **Escada** (lance reto com patamares, Blondel, flexão por metro, cisalhamento, flecha elástica) e **Reservatório** (retangular apoiado, paredes em balanço + faixas horizontais por zonas, fundo, tampa, tensão no aço em serviço no lugar do ELS-W): memória, prancha A3 DXF/PDF e lista de materiais |
 | Detalhamento e materiais | menu Relatório: **pranchas A3 em DXF e PDF** de viga, pilar, laje e sapata (elevação/planta, cortes, quadro de ferros, carimbo) e **lista de materiais em PDF ou Excel** (aço por bitola com perda editável, concreto e fôrma) somando tudo o que foi calculado, inclusive o pórtico; as memórias em PDF trazem o quadro de ferros |
 | 3D | cena dos módulos; IFC4 e DXF (importar/exportar); envio ao IngeTrazo pela ponte de IA |
 
