@@ -113,4 +113,9 @@ Fase 3: Ruling: reservatório só retangular apoiado no solo, com tampa; fissura
 Fase 3: Ruling: paredes por faixas (balanço vertical + faixas horizontais em 3 zonas com canto p·L²/12 e tração p·Lp/2); sem placa 3D com bordas livres; a mesma armadura horizontal por zona vale para as quatro paredes (a mais exigente)
 Fase 3: Ruling: escada de um lance biapoiado com patamares retos; nº de degraus arredondado de lx/piso; sem lances em L/U, balanço ou viga-patamar
 Fase 3: minor (deferred): reservatório elevado/enterrado/cilíndrico, empuxo de terra e subpressão, escada helicoidal ou em balanço, ELS-W e flecha fissurada, vibração
+Fase 4 (ELS-W, flecha fissurada e γz): complete — viga, laje e reservatório com fissuração e flecha com seção fissurada; pórtico com γz
+Fase 4: Ruling: ELS-W pela armadura positiva adotada (viga: menor massa em até 2 camadas, φ estimado com estribo de 5 mm); laje por direção; flecha fissurada com Ieq único no vão (Ic/Ieq × flecha elástica), conservador; ρ' desprezado
+Fase 4: Ruling: γz calculado com rigidez reduzida 0,8/0,4 e cargas verticais 1,4·(g + 0,5·q); majoração automática do vento por 0,95·γz entre 1,1 e 1,3, reprovação acima; as demais verificações do pórtico usam a rigidez bruta
+Fase 4: Ruling: reservatório mantém o limite de tensão no aço em serviço além do wk (informado, 0,2 mm); só a face interna vertical tem wk (as faixas horizontais com tração ficam só pelo limite de tensão)
+Fase 4: minor (deferred): ELS-W do momento negativo e das vigas do pórtico, flecha da laje por Ieq variável, γz com cargas de vento nos dois sentidos e em pórticos irregulares, efeitos locais de 2ª ordem acoplados ao γz nos pilares do pórtico
 

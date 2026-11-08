@@ -1,4 +1,5 @@
 """Análise e dimensionamento de laje maciça retangular (a UI só exibe o resultado)."""
+import math
 from dataclasses import dataclass, field
 from functools import lru_cache
 
@@ -9,6 +10,7 @@ from estrutcalc.core.calculo import PSI2
 from estrutcalc.core.laje import Laje
 from estrutcalc.design.armadura import sugerir_barras
 from estrutcalc.design.check import Check
+from estrutcalc.design import servico as sv
 from estrutcalc.design.combinacoes import combinar_ELS_quase_permanente, combinar_ultima
 from estrutcalc.design.flexao import dimensionar_flexao
 from estrutcalc.materials.aco import Aco
@@ -104,4 +106,40 @@ def calcular_laje(l: Laje) -> ResultadoLajeCalc:
         "Flecha máxima elástica", "w do modelo de placa com D = Ecs·h³/(12(1−ν²)) e g + ψ2·q",
         {"ψ2": PSI2, "lmin/w": min(l.lx, l.ly) / wmax if wmax > 0 else float("inf")}, wmax, "m",
         "NBR 6118:2023 13.3 (verificação completa de ELS em fase posterior)")]
+    if armaduras:
+        q_freq = combinar_ELS_quase_permanente(g_total, l.q, sv.PSI1)
+        grupos["Fissuração e flecha com seção fissurada (ELS)"] = _servico_laje(l, concreto, d, armaduras, u, q_freq, q_els, wmax)
     return ResultadoLajeCalc(l, g_total, qd, q_els, u, mx, my, w, md_x, md_y, md_neg, wmax, grupos, armaduras)
+
+
+def _servico_laje(l, concreto, d, armaduras, u, q_freq, q_els, wmax) -> list[Check]:
+    """ELS-W (frequente) das armaduras positivas e flecha com seção fissurada (quase permanente), por metro de largura."""
+    cob = COBRIMENTO_LAJE_CM[l.classe] / 100
+    mr, ic = sv.momento_fissuracao(1.0, l.h, concreto.fct_m)
+    lim = sv.WK_LIMITE_MM.get(l.classe, 0.3)
+    checks, ieqs = [], []
+    for chave, campo in (("x_pos", u.mx), ("y_pos", u.my)):
+        if chave not in armaduras:
+            continue
+        phi_mm, s_cm = armaduras[chave]
+        phi, s = phi_mm / 1000, s_cm / 100
+        a1 = math.pi * phi**2 / 4
+        as_m = a1 / s
+        x, i2 = sv.estadio2(1.0, d, as_m, concreto.ecs)
+        m_freq = float(max(campo.max(), 0.0)) * q_freq
+        ma = float(max(campo.max(), 0.0)) * q_els
+        ss = sv.tensao_aco(m_freq, d, x, i2, concreto.ecs)
+        rho = sv.rho_ri(a1, s, cob, phi, l.h, x)
+        wk = sv.abertura_fissura(ss, phi, rho, concreto.fct_m)["wk"]
+        ieqs.append(sv.rigidez_equivalente(ma, mr, ic, i2))
+        checks.append(Check(f"Abertura de fissuras wk, direção {chave[0]} (limite {lim:g} mm)",
+                            "ELS-W com g + 0,4q; σs no estádio II", {"σs [MPa]": ss / 1e6, "φ [mm]": phi_mm, "ρri": rho}, wk, "m", sv.ITEM,
+                            wk * 1000 <= lim, "" if wk * 1000 <= lim else f"wk acima de {lim:g} mm: use barras mais finas e juntas."))
+    if ieqs:
+        ieq = min(ieqs)
+        fl = sv.flecha_fissurada(wmax, ic, ieq)
+        lmin = min(l.lx, l.ly)
+        checks.append(Check("Flecha total com seção fissurada", "δ = δ(Ic)·(Ic/Ieq)·(1 + Δξ), Ieq de Branson (a direção mais fissurada); limite lmin/250",
+                            {"Ieq/Ic": ieq / ic, "αf": fl["alfa_f"], "lmin/250 [mm]": lmin / 250 * 1000}, fl["total"], "m", sv.ITEM,
+                            fl["total"] <= lmin / 250, "" if fl["total"] <= lmin / 250 else "Flecha total acima de lmin/250: aumente a espessura."))
+    return checks

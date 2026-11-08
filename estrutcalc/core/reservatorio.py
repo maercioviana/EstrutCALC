@@ -10,6 +10,7 @@ from estrutcalc.core.detalhe_laje import detalhar_laje
 from estrutcalc.core.ferro import ElementoDetalhado, Ferro
 from estrutcalc.core.laje import Laje
 from estrutcalc.design import sapata as s
+from estrutcalc.design import servico as sv
 from estrutcalc.design.check import Check
 from estrutcalc.design.flexao import dimensionar_flexao, rho_min
 from estrutcalc.design.fundacoes2 import barras_por_metro, cisalhamento_unidirecional
@@ -33,7 +34,8 @@ class Reservatorio:
     g_tampa: float = 500.0        # N/m², revestimento da tampa
     gamma_agua: float = 10e3      # N/m³
     sigma_adm_MPa: float = 0.15
-    sigma_s_serv_MPa: float = 150.0   # limite prático da tensão no aço em serviço (de memória; no lugar do ELS-W)
+    sigma_s_serv_MPa: float = 150.0   # limite prático da tensão no aço em serviço (mantido além do ELS-W)
+    wk_lim_mm: float = 0.2            # abertura máxima de fissuras na parede (informada; de memória)
     fck_MPa: float = 30.0
     fyk_MPa: float = 500.0
     cobrimento: float = 0.03
@@ -85,6 +87,10 @@ def calcular_reservatorio(sp: Reservatorio) -> ResultadoReservatorio:
     a1v = math.pi * (fi_v / 1000) ** 2 / 4
     as_min = rho_min(sp.fck_MPa) * hp
     fi_m, esp_m = barras_por_metro(as_min, (6.3, 8.0, 10.0, 12.5), 0.08, 0.20)
+    x2, i2 = sv.estadio2(1.0, d, a1v / esp_v, conc.ecs)
+    ss_v = sv.tensao_aco(ms, d, x2, i2, conc.ecs)
+    rho_v = sv.rho_ri(a1v, esp_v, c, fi_v / 1000, hp, x2)
+    wk_v = sv.abertura_fissura(ss_v, fi_v / 1000, rho_v, conc.fct_m)["wk"]
     vd = gf * gw * (H - d) ** 2 / 2
     cz = cisalhamento_unidirecional(vd, d, 1.0, a1v / esp_v / d, sp.fck_MPa)
     g["Paredes — flexão vertical (balanço engastado no fundo)"] = [
@@ -94,6 +100,10 @@ def calcular_reservatorio(sp: Reservatorio) -> ResultadoReservatorio:
         Check(f"Face interna: φ{fi_v:g} c/{esp_v * 100:g} cm", "máximo dos dois critérios", {"As adotada [cm²/m]": a1v / esp_v * 1e4},
               a1v / esp_v, "m²/m", s.ED_MEM, a1v / esp_v + 1e-12 >= as_v),
         Check(f"Face externa (mínima): φ{fi_m:g} c/{esp_m * 100:g} cm", "As,min = ρmin·h", {}, math.pi * (fi_m / 1000) ** 2 / 4 / esp_m, "m²/m", s.ED_MEM, True)]
+    g["Paredes — fissuração (ELS-W) da face interna"] = [
+        Check(f"Abertura de fissuras wk (limite {sp.wk_lim_mm:g} mm)", "ELS-W no estádio II com M = γw·H³/6", {"σs [MPa]": ss_v / 1e6, "ρri": rho_v},
+              wk_v, "m", sv.ITEM, wk_v * 1000 <= sp.wk_lim_mm,
+              "" if wk_v * 1000 <= sp.wk_lim_mm else "wk acima do limite: aumente a armadura (barras mais finas) ou a espessura.")]
     g["Paredes — cisalhamento"] = [Check("Cortante a d da base", "Vd = γf·γw·(H − d)²/2 ≤ VRd1", {"VRd1 [kN/m]": cz["vrd1"] / 1e3}, vd, "N/m", s.ED_MEM,
                                          cz["util"] <= 1.0, "" if cz["util"] <= 1.0 else "Cortante acima de VRd1: aumente a espessura da parede.")]
     util["Cisalhamento da parede"] = cz["util"]

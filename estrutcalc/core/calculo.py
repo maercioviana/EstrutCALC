@@ -1,4 +1,5 @@
 """Orquestra a análise e o dimensionamento de um projeto de viga (a UI só exibe o resultado)."""
+import math
 from dataclasses import dataclass, field
 
 from estrutcalc.analysis.solver1d import Resultado1D, resolver
@@ -6,6 +7,7 @@ from estrutcalc.core.viga import Apoio, CargaDistribuida, CargaPontual, Viga
 from estrutcalc.design.check import Check
 from estrutcalc.design.cisalhamento import dimensionar_cisalhamento
 from estrutcalc.design.combinacoes import combinar_ELS_quase_permanente, combinar_ultima
+from estrutcalc.design import servico as sv
 from estrutcalc.design.flexao import dimensionar_flexao
 from estrutcalc.io.projeto import Projeto
 from estrutcalc.materials.aco import Aco
@@ -89,4 +91,46 @@ def calcular_projeto(p: Projeto) -> ResultadoCalculo:
     grupos["Flecha elástica (informativa, sem fissuração)"] = [
         Check("Flecha máxima elástica", "δ do modelo de barras com EI = Ecs·b·h³/12 e g + ψ2·q",
               {"ψ2": PSI2, "Ecs [GPa]": concreto.ecs / 1e9}, f, "m", "NBR 6118:2023 17.3.2 (verificação completa de ELS na fase 1b)")]
+    adot_pos = next((c for g_, cs in grupos.items() if g_.startswith("Flexão – momento positivo") for c in cs if "adotada" in c.nome), None)
+    if adot_pos is not None and md_pos > 0:
+        rfreq = resolver(montar(p.cargas_g + sv.PSI1 * p.cargas_q, lambda tipo: 1.0 if tipo == "g" else sv.PSI1,
+                                p.viga.distribuidas, p.viga.pontuais))
+        grupos["Fissuração e flecha com seção fissurada (ELS)"] = _servico_viga(
+            p, concreto, b, h, d, adot_pos.resultado, float(max(rfreq.M.max(), 0.0)), rels)
     return ResultadoCalculo(r, rels, md_pos, md_neg, vd, grupos)
+
+
+def _servico_viga(p, concreto, b, h, d, as_pos, m_freq, rels) -> list[Check]:
+    """ELS-W (combinação frequente, ψ1 = 0,4) e flecha com seção fissurada (quase permanente, Branson) da armadura positiva."""
+    from estrutcalc.core.detalhe_viga import _escolher_longitudinal
+    cob = p.secao.get("cobrimento", 0.03)
+    try:
+        pos = _escolher_longitudinal(as_pos, b, cob, 5.0)
+    except ValueError:
+        return [Check("Fissuração", "a armadura positiva não cabe em duas camadas: sem verificação de serviço", {}, float("nan"), "",
+                      sv.ITEM, False, "Aumente a seção: a armadura não cabe em duas camadas.")]
+    phi = pos["bitola_mm"] / 1000
+    a1 = math.pi * phi**2 / 4
+    as_ef = pos["a_efetiva"]
+    x, i2 = sv.estadio2(b, d, as_ef, concreto.ecs)
+    ss = sv.tensao_aco(m_freq, d, x, i2, concreto.ecs)
+    n_cam = min(pos["n"], pos["nmax"])
+    rho = sv.rho_ri(a1, b / n_cam, cob, phi, h, x)
+    wk = sv.abertura_fissura(ss, phi, rho, concreto.fct_m)["wk"]
+    lim = sv.WK_LIMITE_MM.get(p.secao.get("classe", "II"), 0.3)
+    mr, ic = sv.momento_fissuracao(b, h, concreto.fct_m)
+    xs = sorted(a.x for a in p.viga.apoios)
+    vao = max((q - o for o, q in zip(xs, xs[1:])), default=p.viga.comprimento)
+    ma = float(max(rels.M.max(), 0.0))
+    ieq = sv.rigidez_equivalente(ma, mr, ic, i2)
+    fl = sv.flecha_fissurada(float(abs(rels.flecha).max()), ic, ieq)
+    return [
+        Check("Estádio II", "b·x²/2 = αe·As·(d − x); As = armadura positiva adotada", {"x [cm]": x * 100, "As [cm²]": as_ef * 1e4}, i2, "m⁴", sv.ITEM),
+        Check("Tensão no aço (frequente)", "σs = αe·M·(d − x)/I_II, M com g + 0,4q", {"M [kN·m]": m_freq / 1e3}, ss / 1e6, "MPa", sv.ITEM),
+        Check(f"Abertura de fissuras wk (limite {lim:g} mm)", "wk = mín[(φ/12,5η1)(σs/Es)(3σs/fctm); (φ/12,5η1)(σs/Es)(4/ρri + 45)]",
+              {"φ [mm]": phi * 1000, "ρri": rho}, wk, "m", sv.ITEM, wk * 1000 <= lim,
+              "" if wk * 1000 <= lim else f"wk acima de {lim:g} mm: aumente a armadura (mais barras de menor bitola) ou a seção."),
+        Check("Momento de fissuração Mr", "Mr = 1,5·fctm·Ic/(h/2)", {"Ma qp [kN·m]": ma / 1e3}, mr, "N·m", sv.ITEM),
+        Check("Flecha total com seção fissurada", "δ = δ(Ic)·(Ic/Ieq)·(1 + Δξ/(1 + 50ρ')), Ieq de Branson; limite L/250 do maior vão",
+              {"Ieq/Ic": ieq / ic, "αf": fl["alfa_f"], "L/250 [mm]": vao / 250 * 1000}, fl["total"], "m", sv.ITEM, fl["total"] <= vao / 250,
+              "" if fl["total"] <= vao / 250 else "Flecha total acima de L/250: aumente a altura da viga.")]

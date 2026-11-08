@@ -9,7 +9,7 @@
 5. **Arquivo → Salvar** grava o projeto em `.ecalc`. Ctrl+Z / Ctrl+Y desfazem e refazem edições.
 
 Limites da fase 1a: viga de seção retangular com armadura simples; carga uniforme em todo o
-comprimento; sem fissuração (ELS-W); sem desenho com mouse (fase 1b).
+comprimento; a viga ganhou fissuração (ELS-W) e flecha com seção fissurada (ver abaixo).
 Ferramenta de apoio; o engenheiro responsável confere e assina (ART/RRT).
 
 ## Fundações: sapata isolada e prancha
@@ -20,12 +20,18 @@ e verifica solo, tombamento e deslizamento. Menu **Relatório**: memória de cá
 folha A3 com planta, cortes A-A e B-B, quadro de ferros e carimbo; o DXF está em mm de papel, na escala indicada no carimbo.
 Os valores de norma são de memória e vêm etiquetados: confira em `docs/CONFERENCIA-NORMAS.md`.
 
+## Serviço (ELS-W, flecha fissurada) e γz
+Viga, laje e reservatório trazem um grupo **Fissuração e flecha com seção fissurada**: tensão no aço no estádio II com g + 0,4·q, abertura de
+fissuras wk (limite 0,4/0,3/0,3/0,2 mm por classe de agressividade; no reservatório o limite é informado) e flecha total = flecha elástica × Ic/Ieq
+(Branson) × (1 + Δξ), contra L/250. O pórtico calcula o **γz** com rigidez reduzida (pilares 0,8 e vigas 0,4) e o vento de cálculo: γz ≤ 1,1 trata como
+nós fixos; 1,1 < γz ≤ 1,3 majora os esforços do vento por 0,95·γz; acima de 1,3 reprova. Todas as fórmulas são de memória e precisam ser conferidas.
+
 ## Escada e reservatório
 Abas **Escada** (lance reto com patamares opcionais, biapoiada, por metro de largura) e **Reservatório** (retangular, apoiado no solo, com tampa);
 menu **Escada e reservatório** para memória e pranchas. A escada verifica Blondel, flexão, cisalhamento e flecha elástica informativa. O reservatório
 dimensiona as paredes (balanço vertical + faixas horizontais com momento de canto e tração, em três zonas de pressão), o fundo (armadura mínima, laje no
-solo) e a tampa (laje apoiada). **A fissuração (ELS-W) não está implementada:** ela é substituída por um limite prático de tensão no aço em serviço
-(150 MPa, editável), que deve ser conferido para a classe de agressividade e o wk exigido. Limites: reservatório apoiado (não elevado nem enterrado),
+solo) e a tampa (laje apoiada). A parede verifica a abertura de fissuras (ELS-W, wk informado, 0,2 mm por padrão) e, além disso, um limite prático de tensão no aço em serviço
+(150 MPa, editável) que também governa a armadura; confira ambos para a classe de agressividade exigida. Limites: reservatório apoiado (não elevado nem enterrado),
 sem empuxo de terra, sem cargas de vento ou sísmicas; escada de um lance biapoiado (sem lances em L/U nem escada em balanço).
 
 ## Fundações: corrida, bloco sobre estacas, associada, divisa e radier

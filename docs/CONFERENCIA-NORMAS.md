@@ -96,6 +96,14 @@ informado; viga com M = γf·N1·e e V = γf·N1; sapata de divisa tratada como 
 molas de Winkler, bordas livres, faixa com a largura do vão transversal; validada contra a solução de Hetenyi), punção de borda e canto com perímetro
 reduzido e sem alívio da pressão; momentos de transferência pilar-radier não considerados.
 
+## Serviço (ELS) e γz — tudo **M** (de memória)
+
+`design/servico.py`: estádio II (b·x²/2 = αe·As·(d − x), αe = Es/Ecs), σs = αe·M·(d − x)/I_II; wk = mín[(φ/12,5η1)(σs/Es)(3σs/fctm); (φ/12,5η1)(σs/Es)(4/ρri + 45)],
+η1 = 2,25, ρri = Asi/Acri com Acri = mín(largura da barra; 15φ)·mín(c + φ/2 + 7,5φ; h − x); limites de wk 0,4/0,3/0,3/0,2 mm (CAA I a IV, combinação frequente
+com ψ1 = 0,4); Mr = 1,5·fctm·Ic/(h/2); Ieq de Branson; flecha total = δ(Ic)·(Ic/Ieq)·(1 + Δξ/(1 + 50ρ')) com Δξ = 1,32 (2,0 − 0,68), aproximando Ieq constante no vão
+(conservador); limite L/250. `calculo_portico.py`: γz = 1/(1 − ΔM/M1), rigidez reduzida 0,8 (pilares) e 0,4 (vigas), vento 1,4·w, cargas verticais 1,4·(g + 0,5·q),
+nós fixos γz ≤ 1,1, majoração 0,95·γz até 1,3. Armadura comprimida (ρ') é desprezada.
+
 ## Escada e reservatório — tudo **M** (de memória)
 
 `core/escada.py`: n = round(lx/piso), α = atan(e/p), g = 25·(h/cosα + e/2) + revestimento no lance e 25·h + revestimento nos patamares, biapoiada com vão

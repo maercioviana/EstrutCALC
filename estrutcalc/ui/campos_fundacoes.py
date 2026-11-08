@@ -84,4 +84,5 @@ CAMPOS_RESERVATORIO = [Campo("nome", "Nome", texto=True), Campo("lx", "Lado inte
                        Campo("q_tampa", "Carga variável na tampa", "kN/m²", 0, 10, 2, 0.5, KN),
                        Campo("g_tampa", "Revestimento da tampa", "kN/m²", 0, 5, 2, 0.1, KN),
                        Campo("sigma_adm_MPa", "Tensão admissível do solo", "MPa", 0.01, 5, 3, 0.05),
-                       Campo("sigma_s_serv_MPa", "Limite de tensão no aço em serviço (no lugar do ELS-W)", "MPa", 50, 400, 0, 10)] + _materiais()
+                       Campo("sigma_s_serv_MPa", "Limite de tensão no aço em serviço", "MPa", 50, 400, 0, 10),
+                       Campo("wk_lim_mm", "Abertura máxima de fissuras wk (parede)", "mm", 0.05, 0.5, 2, 0.05)] + _materiais()

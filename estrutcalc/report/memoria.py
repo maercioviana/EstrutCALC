@@ -210,7 +210,7 @@ def gerar_memoria_laje(calculo: ResultadoLajeCalc, caminho_pdf: str) -> None:
                    "apoiadas ou engastadas. Esforços por análise elástica de placa fina (Kirchhoff) por diferenças "
                    "finitas, com ν = 0,2 e D = Ecs·h³/(12(1−ν²)); dimensionamento por faixa de 1 m pelo diagrama "
                    "retangular simplificado. Combinações: ELU 1,4·g + 1,4·q; ELS quase permanente g + ψ2·q "
-                   "(ψ2 = 0,3). Cisalhamento e fissuração não são verificados nesta versão.", est.n),
+                   "(ψ2 = 0,3); ELS-W com g + 0,4·q e flecha com seção fissurada (Branson) pelo estádio II. O cisalhamento da laje não é verificado aqui.", est.n),
                 _p("3. Momentos e flecha", est.h2),
                 _p(f"Mx+ = {calculo.md_x_pos / 1e3:.2f} kN·m/m · My+ = {calculo.md_y_pos / 1e3:.2f} kN·m/m · "
                    f"flecha elástica máxima = {calculo.flecha_max * 1000:.2f} mm", est.n),
