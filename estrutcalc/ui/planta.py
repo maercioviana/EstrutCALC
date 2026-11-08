@@ -140,11 +140,11 @@ class VistaPlanta(QGraphicsView):
         for a, b in zip(xs, xs[1:]):
             t = cena.addText(f"{b - a:g} m")
             t.setPos(X0 + (a + b) / 2 * ESC - 14, Y0 + 28)
-        cena.setSceneRect(0, 0, X0 * 2 + L * ESC, 230)
+        cena.setSceneRect(0, -40, X0 * 2 + L * ESC, 270)
 
     def _desenhar_distribuida(self, x0, x1, kn_m, tipo, nivel, uniforme=False):
         cena, pen = self._cena, QPen(COR[tipo], 1.5)
-        topo = Y0 - 34 - 12 * nivel
+        topo = Y0 - 34 - 22 * nivel
         cena.addLine(X0 + x0 * ESC, topo, X0 + x1 * ESC, topo, pen)
         n = max(2, int((x1 - x0) * 2))
         for i in range(n + 1):
@@ -152,7 +152,7 @@ class VistaPlanta(QGraphicsView):
             cena.addLine(x, topo, x, Y0 - 8, pen)
         t = cena.addText(f"{'g' if tipo == 'g' else 'q'} = {kn_m:g} kN/m" if uniforme else f"{kn_m:g} kN/m ({tipo})")
         t.setDefaultTextColor(COR[tipo])
-        t.setPos(X0 + x0 * ESC, topo - 26)
+        t.setPos(X0 + x0 * ESC, topo - 24)
 
 
 EditorViga = VistaPlanta
