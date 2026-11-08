@@ -25,3 +25,8 @@ Fase 2: Ruling: placa por diferenças finitas em vez de tabelas de coeficientes 
 Fase 2: Ruling: teste da laje esbelta corrigido (My máximo ocorre perto das bordas curtas, confirmado por Navier) — expectativa original estava errada, não o solver
 Fase 2: Ruling: grade limitada a ~2500 incógnitas (solver denso) — evita memória de centenas de MB em lajes muito esbeltas — custo: precisão ~1-2% nelas
 Final: minor (deferred): cisalhamento da laje (VRd1) e fissuração/flecha fissurada não verificados; bordas livres e lajes não retangulares fora do escopo; coeficientes de lajes (h mín 8 cm, As,min 0,67 ρmin, cobrimentos, espaçamentos) escritos de memória — o autor confere
+Fase 3 (pilares): complete (pytest 162 passed, 1 xpassed; build ok; captura docs/captura-pilar.png)
+Fase 3: Ruling: pilares só até fck 50 MPa (parábola-retângulo com εc2 2‰, εcu 3,5‰, n 2) — acima disso o diagrama da NBR 6118:2023 não pôde ser conferido — custo: C55+ recusado com mensagem
+Fase 3: Ruling: flexão oblíqua pela interação linear (α = 1, conservadora) sobre MRd de cada direção — evita citar de memória o expoente da norma — custo: um pouco mais de armadura que o necessário
+Fase 3: Ruling: curva N-M vetorizada (7x mais rápida) depois de medir 1,6 s por dimensionamento — testes de capacidade (N0 analítico e bloco retangular) continuaram passando
+Final: minor (deferred): pilares só biapoiados de seção constante com λ ≤ 90; sem efeitos globais, fluência, cisalhamento nem pilar-parede; esbeltez/αb/λ1/momento mínimo/curvatura/As,min/estribos/cobrimentos escritos de memória — o autor confere
