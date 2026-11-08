@@ -1,6 +1,6 @@
 """Verificação e dimensionamento de sapata isolada (a UI e a prancha só exibem o resultado)."""
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from estrutcalc.core.sapata import Sapata
 from estrutcalc.design import sapata as s
@@ -88,7 +88,7 @@ def _dimensionar(sp: Sapata, sig_adm: float) -> tuple[float, float]:
     raise ValueError("Não foi possível dimensionar a sapata para o solo informado (tensão admissível muito baixa?).")
 
 
-def calcular_sapata(sp: Sapata) -> ResultadoSapata:
+def _calcular_sapata(sp: Sapata) -> ResultadoSapata:
     if sp.nk <= 0:
         raise ValueError("A normal Nk deve ser de compressão (maior que zero).")
     if min(sp.ap, sp.bp, sp.sigma_adm_MPa, sp.cobrimento, sp.gamma_f) <= 0:
@@ -196,3 +196,17 @@ def calcular_sapata(sp: Sapata) -> ResultadoSapata:
         util["Punção"] = p["util"]
     g["Punção/biela"] = cont
     return ResultadoSapata(sp, A, B, h, d, rig_x, rig_y, n_base, t, det_x, det_y, util, g)
+
+
+def calcular_sapata(sp: Sapata) -> ResultadoSapata:
+    """Dimensiona e verifica a sapata; com A e B automáticos, aumenta em passos de 5 cm até a ancoragem das barras caber."""
+    r = _calcular_sapata(sp)
+    if sp.A or sp.B:
+        return r
+    A, B = r.A, r.B
+    for _ in range(30):
+        if not any(c.ok is False and c.nome.startswith("Ancoragem") for cs in r.checks_por_grupo.values() for c in cs):
+            break
+        A, B = round(A + 0.05, 2), round(B + 0.05, 2)
+        r = _calcular_sapata(replace(sp, A=A, B=B))
+    return r

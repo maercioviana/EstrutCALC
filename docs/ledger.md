@@ -122,4 +122,11 @@ Fase 5 (pórtico por pavimento e catálogo de perfis): complete
 Fase 5: Ruling: 'edição livre de nós e barras' do pórtico entregue como variação POR PAVIMENTO (pé-direito, seções, cargas, vento) sobre a malha regular, não como editor gráfico de geometria arbitrária — custo: pórticos irregulares (vãos diferentes por pavimento, barras inclinadas, balanços) continuam só pela API do solver
 Fase 5: Ruling: catálogo de perfis W escrito de memória (32 perfis); aviso na interface e na documentação; seleção pelo menor peso que atende a todas as verificações do módulo Aço, com os mesmos esforços e comprimentos
 Fase 5: minor (deferred): perfis U, L, tubulares e soldados padronizados (CS/CVS/VS), vãos por pavimento, editor gráfico de nós e barras, pórtico espacial, interface para importar o catálogo do fabricante
+Fase 6 (edifício): complete — modelo de pavimento, gerador de grade e desenho com mouse, descida de cargas por pavimento somada até a base, dimensionamento de todos os elementos, isométrica ortogonal e fundações sugeridas (spec 2026-11-08-edificio-design.md)
+Fase 6: Ruling: cada pavimento é analisado sozinho (motor da descida de cargas) e as cargas são somadas de cima para baixo, em vez de uma análise do edifício inteiro — permite cargas diferentes na cobertura; pilar com topo a 5 cm abaixo do topo das vigas
+Fase 6: Ruling: sem momentos de ligação viga-pilar (momento mínimo da norma) e sem vento/γz do edifício; vigas e lajes ortogonais; pavimentos iguais exceto a cobertura
+Fase 6: Ruling: regras de escolha da fundação (50 % de cobertura → radier; folga de 5 cm; associada só para pares alinhados; divisa só com vizinho alinhado) são palpites de projeto; radier do edifício usa a maior carga em todos os pilares (conservador) e aumenta o balanço até o solo caber
+Fase 6: Ruling: calcular_sapata automática passou a crescer 5 cm por vez até a ancoragem caber (antes reprovava sapatas pequenas)
+Fase 6: Ruling: o cálculo roda na thread da interface (cursor de espera): edifícios grandes levam alguns segundos por pavimento
+Fase 6: minor (deferred): pavimentos diferentes entre si, vigas inclinadas, lajes não retangulares, ligação viga-pilar com momento, vento e γz do edifício, cálculo em segundo plano com barra de progresso, estaqueamento em grupo, pranchas de planta de formas do pavimento
 

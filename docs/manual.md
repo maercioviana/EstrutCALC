@@ -20,6 +20,18 @@ e verifica solo, tombamento e deslizamento. Menu **Relatório**: memória de cá
 folha A3 com planta, cortes A-A e B-B, quadro de ferros e carimbo; o DXF está em mm de papel, na escala indicada no carimbo.
 Os valores de norma são de memória e vêm etiquetados: confira em `docs/CONFERENCIA-NORMAS.md`.
 
+## Edifício: pavimento, perspectiva isométrica, soma de cargas e fundações
+Aba **Edifício**. Monte o pavimento tipo de duas formas, que se misturam: (1) **Gerar grade** com os vãos em x e em y (listas separadas por ';'), as seções padrão e,
+se quiser, alvenaria nas vigas do perímetro; (2) **desenhar na planta**: ferramentas Pilar (clique; encaixa em 5 cm ou no alinhamento de outro pilar), Viga (clique
+em dois pilares alinhados com x ou y), Laje (dois cantos opostos), Apagar e Selecionar. As abas Pilares/Vigas/Lajes são tabelas editáveis (inclusive a **divisa** do
+pilar: x0, x1, y0 ou y1, o lado do lote em que ele está encostado). **Calcular edifício** faz a descida de cargas de cada pavimento, soma de cima para baixo até a base de cada pilar
+(com cobertura de cargas próprias, opcional), dimensiona cada viga, pilar e laje de cada pavimento com os módulos de Viga, Pilar e Laje (clique numa linha da aba Resultados para
+ver as verificações) e sugere as fundações. A aba **Isométrica** mostra o conjunto (projeção ortogonal, 35,264°/45°) e pode colorir pelo aproveitamento (verde folgado, vermelho no limite ou reprovado);
+o menu **Edifício** exporta a perspectiva em PNG, PDF ou SVG e gera a memória em PDF. **Regras das fundações:** estacas marcadas → bloco por pilar; senão sapata isolada por pilar;
+pilar marcado na divisa com vizinho alinhado → sapata de divisa com viga de equilíbrio; sapatas que se encostam → associada (par alinhado); sapatas cobrindo mais de 50 % da área do pavimento,
+ou encostadas em arranjo que a associada não resolve → radier (calculado se a malha é regular, só recomendado se não). Limites: pavimentos iguais entre si (só a cobertura difere), vigas e lajes ortogonais,
+pilares sem momento de ligação com as vigas (vale o momento mínimo da norma), sem vento e sem γz do edifício; o cálculo de edifícios grandes leva alguns segundos por pavimento.
+
 ## Pórtico por pavimento e catálogo de perfis W
 Na aba **Pórtico**, os campos "por pavimento" aceitam um valor para cada pavimento (do 1º ao último, separados por ';'): pé-direito, altura de vigas
 e de pilares, g e q das vigas e vento. Em branco vale o valor uniforme. Os vãos continuam iguais em todos os pavimentos e as barras são geradas em malha

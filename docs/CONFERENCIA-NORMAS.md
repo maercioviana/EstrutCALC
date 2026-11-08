@@ -96,6 +96,14 @@ informado; viga com M = γf·N1·e e V = γf·N1; sapata de divisa tratada como 
 molas de Winkler, bordas livres, faixa com a largura do vão transversal; validada contra a solução de Hetenyi), punção de borda e canto com perímetro
 reduzido e sem alívio da pressão; momentos de transferência pilar-radier não considerados.
 
+## Edifício e sugestão de fundações — regras de projeto (conferir)
+
+`core/pavimento.py`, `edificio_calculo.py`, `fundacoes_edificio.py`. Pilar com topo a 5 cm abaixo do topo das vigas (contato da descida de cargas); alvenaria de 14 cm de espessura e altura
+pé-direito − h da viga sobre as vigas marcadas; cada pavimento é analisado isoladamente e as cargas somadas de cima para baixo (peso próprio do pilar incluído); momentos de ligação viga-pilar
+NÃO considerados (momento mínimo). Regra do tipo de fundação: 50 % de cobertura das sapatas sobre a área do pavimento (palpite), folga de 5 cm entre sapatas para considerá-las encostadas,
+associada só para pares alinhados e isolados (sem terceiro vizinho), divisa só com vizinho alinhado perpendicular à divisa, radier calculado com a maior carga de pilar em todos (conservador) e
+balanço aumentado até a tensão do solo caber. A sapata isolada automática cresce em passos de 5 cm até a ancoragem das barras caber.
+
 ## Catálogo de perfis W — **M** (de memória, sem fonte)
 
 `materials/perfis_w.py`: d, bf, tw, tf e massa de 32 perfis W (série Gerdau/ASTM A6) escritos de memória; **confira cada perfil no catálogo do fabricante**.

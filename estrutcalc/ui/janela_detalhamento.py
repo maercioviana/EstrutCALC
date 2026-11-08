@@ -84,6 +84,7 @@ class DetalhamentoMixin:
         if self.ultimo_resultado_portico is not None:
             saida += detalhar_portico(self.ultimo_resultado_portico)
         saida += self.elementos_fundacoes()
+        saida += self.elementos_edificio()
         return saida
 
     def exportar_materiais(self, caminho: str, formato: str, perda: float = PERDA_PADRAO) -> bool:
