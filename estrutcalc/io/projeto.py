@@ -22,6 +22,7 @@ class Projeto:
     cargas_q: float  # N/m
     laje: dict | None = None  # dados da laje (opcional; arquivos da fase 1 não têm)
     pilar: dict | None = None  # dados do pilar (opcional)
+    portico: dict | None = None  # dados do pórtico (opcional)
 
 
 def salvar(projeto: Projeto, caminho: str) -> None:
@@ -50,6 +51,6 @@ def abrir(caminho: str) -> Projeto:
                     [CargaDistribuida(**c) for c in v["distribuidas"]],
                     [CargaPontual(**c) for c in v["pontuais"]])
         return Projeto(dados["nome"], viga, dados["secao"], dados["fck_MPa"], dados["aco"],
-                       dados["cargas_g"], dados["cargas_q"], dados.get("laje"), dados.get("pilar"))
+                       dados["cargas_g"], dados["cargas_q"], dados.get("laje"), dados.get("pilar"), dados.get("portico"))
     except (KeyError, TypeError) as e:
         raise ErroProjeto("O arquivo de projeto está incompleto ou danificado.") from e

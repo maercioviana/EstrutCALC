@@ -18,6 +18,8 @@ from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Tabl
 from estrutcalc.core.calculo import AVISO, ResultadoCalculo
 from estrutcalc.core.calculo_laje import ROTULO_BORDA, ResultadoLajeCalc
 from estrutcalc.core.calculo_pilar import ResultadoPilarCalc
+from estrutcalc.core.calculo_portico import COMBINACOES_ELU, ResultadoPortico
+from estrutcalc.core.desenho_portico import desenhar_geometria, desenhar_momentos
 from estrutcalc.design.check import valor_formatado
 from estrutcalc.io.projeto import Projeto
 
@@ -233,3 +235,55 @@ def gerar_memoria_pilar(calculo: ResultadoPilarCalc, caminho_pdf: str) -> None:
     historia += [_p("4. Verificações e dimensionamento", est.h2),
                  *_blocos_checks(calculo.checks_por_grupo, est), Spacer(1, 10), _p(AVISO, est.aviso)]
     _salvar(historia, caminho_pdf, "Memória de cálculo de pilar — EstrutCALC")
+
+
+def _figura_portico(r: ResultadoPortico) -> io.BytesIO:
+    fig = Figure(figsize=(7.2, 5.0), layout="constrained")
+    ax = fig.add_subplot(1, 1, 1)
+    desenhar_geometria(ax, r.modelo)
+    desenhar_momentos(ax, r, None)
+    ax.set_title("Envoltória de momentos (azul: máximo; vermelho: mínimo)", fontsize=9)
+    return _png(fig)
+
+
+def gerar_memoria_portico(calculo: ResultadoPortico, caminho_pdf: str) -> None:
+    est = _estilos()
+    p = calculo.portico
+    dados = [["Vãos (m)", "; ".join(f"{v:g}" for v in p.vaos)], ["Pavimentos × pé-direito (m)", f"{p.n_pavimentos} × {p.pe_direito:g}"],
+             ["Vigas b × h (cm)", f"{p.b_viga * 100:g} × {p.h_viga * 100:g}"],
+             ["Pilares b × h (cm), h no plano", f"{p.b_pilar * 100:g} × {p.h_pilar * 100:g}"],
+             ["Permanente g / variável q em cada viga (kN/m)", f"{p.g_viga / 1e3:g} / {p.q_viga / 1e3:g}"],
+             ["Vento por pavimento (kN)", f"{p.vento / 1e3:g}"], ["Base dos pilares", p.base],
+             ["Peso próprio (25 kN/m³)", "incluído" if p.peso_proprio else "não incluído"],
+             ["Concreto fck (MPa) / classe", f"{p.fck_MPa:g} / {p.classe}"]]
+    combos = "; ".join(n for n, _ in COMBINACOES_ELU if p.vento or "w" not in n)
+    historia = [_p("EstrutCALC — Memória de cálculo de pórtico plano", est.h1),
+                _p(f"Pórtico: {p.nome} · Data: {date.today():%d/%m/%Y}", est.n), Spacer(1, 4), _p(AVISO, est.aviso),
+                _p("1. Dados de entrada", est.h2), _tabela(dados, est),
+                _p("2. Hipóteses e normas", est.h2),
+                _p("Análise matricial linear de pórtico plano (barras de Euler-Bernoulli), seção bruta com Ecs, "
+                   "nós rígidos. Combinações últimas normais (NBR 8681): " + combos + ". Vigas dimensionadas pela "
+                   "envoltória (flexão e cisalhamento, Modelo I) e pilares pelo pilar-padrão com interação N-M, "
+                   "conforme ABNT NBR 6118:2023. " + " ".join(calculo.avisos[:1]), est.n),
+                _p("3. Envoltória de momentos", est.h2), Image(_figura_portico(calculo), width=16 * cm, height=11 * cm),
+                _p("4. Resumo", est.h2)]
+    linhas_v = [[_p(h, est.pequeno) for h in ("Viga", "Md+ (kN·m)", "Md− (kN·m)", "Vd (kN)", "As+ (cm²)", "As− (cm²)", "Asw/s (cm²/m)")]]
+    for v in calculo.resumo_vigas:
+        linhas_v.append([_p(str(x), est.pequeno) for x in (v["nome"], f"{v['md_pos'] / 1e3:.1f}", f"{v['md_neg'] / 1e3:.1f}",
+                                                           f"{v['vd'] / 1e3:.1f}", f"{v['as_pos'] * 1e4:.2f}",
+                                                           f"{v['as_neg'] * 1e4:.2f}", f"{v['asw_s'] * 1e4:.2f}")])
+    t = Table(linhas_v)
+    t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.3, colors.grey)]))
+    historia += [t, Spacer(1, 6)]
+    linhas_p = [[_p(h, est.pequeno) for h in ("Pilar", "Combinação governante", "Nd (kN)", "Armadura", "As (cm²)")]]
+    for v in calculo.resumo_pilares:
+        cfg = f"{2 * v['config'][1] + 2 * v['config'][2] - 4}φ{v['config'][0]:g}" if v["config"] else "—"
+        linhas_p.append([_p(str(x), est.pequeno) for x in (v["nome"], v["combo"], f"{v['nd'] / 1e3:.0f}", cfg,
+                                                           f"{v['as_adotada'] * 1e4:.2f}" if v["config"] else "—")])
+    t2 = Table(linhas_p)
+    t2.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.3, colors.grey)]))
+    historia += [t2, _p("5. Verificações detalhadas", est.h2), *_blocos_checks(calculo.checks_por_grupo, est),
+                 Spacer(1, 10), _p(AVISO, est.aviso)]
+    if len(calculo.avisos) > 1:
+        historia += [_p("Avisos: " + " ".join(calculo.avisos[1:]), est.pequeno)]
+    _salvar(historia, caminho_pdf, "Memória de cálculo de pórtico — EstrutCALC")

@@ -30,3 +30,9 @@ Fase 3: Ruling: pilares só até fck 50 MPa (parábola-retângulo com εc2 2‰,
 Fase 3: Ruling: flexão oblíqua pela interação linear (α = 1, conservadora) sobre MRd de cada direção — evita citar de memória o expoente da norma — custo: um pouco mais de armadura que o necessário
 Fase 3: Ruling: curva N-M vetorizada (7x mais rápida) depois de medir 1,6 s por dimensionamento — testes de capacidade (N0 analítico e bloco retangular) continuaram passando
 Final: minor (deferred): pilares só biapoiados de seção constante com λ ≤ 90; sem efeitos globais, fluência, cisalhamento nem pilar-parede; esbeltez/αb/λ1/momento mínimo/curvatura/As,min/estribos/cobrimentos escritos de memória — o autor confere
+Fase 4 (pórtico plano): complete (pytest 191 passed, 1 xpassed; build ok; captura docs/captura-portico.png)
+Fase 4: Ruling: interface gera pórtico regular (vãos × pavimentos); o solver aceita geometria qualquer pela API, mas edição de nós/barras (tabelas ou mouse) ficou fora — a fase pedia análise e dimensionamento integrados — custo: fase própria para editor livre
+Fase 4: Ruling: rigidez bruta (Ecs·I) e estrutura tratada como indeslocável; γz e redução de rigidez não calculados — avisado no relatório — custo: efeitos globais ausentes em edifícios altos
+Fase 4: Ruling: pilares dimensionados nas 3 combinações candidatas (maior N, maior M, maior excentricidade) e calcular_pilar passou a usar busca binária — evita ~80 dimensionamentos por pórtico — custo: a menor armadura pode não ser exatamente a mínima, mas passa
+Fase 4: Ruling: ψ0 q=0,5 e vento=0,6, γ=1,4 e limite H/1700 de memória — o autor confere
+Final: minor (deferred): cargas de vento só como forças nodais no pilar da esquerda; sem cargas pontuais nas vigas pela interface; deslocamento lateral informativo usa vento característico; relatório de pórtico sem detalhamento de armadura longitudinal por barra

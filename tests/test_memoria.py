@@ -64,3 +64,14 @@ def test_memoria_do_pilar_com_lambda_acima_de_90_nao_quebra(tmp_path):
     f = tmp_path / "pilar.pdf"
     gerar_memoria_pilar(calcular_pilar(Pilar(le_h=15.0)), str(f))
     assert "90" in _texto(str(f))
+
+
+def test_memoria_do_portico(tmp_path):
+    from estrutcalc.core.calculo_portico import calcular_portico
+    from estrutcalc.core.portico import Portico
+    from estrutcalc.report.memoria import gerar_memoria_portico
+    f = tmp_path / "portico.pdf"
+    gerar_memoria_portico(calcular_portico(Portico(vaos=[5.0], n_pavimentos=2)), str(f))
+    texto = _texto(str(f))
+    assert "pórtico" in texto and "NBR 8681" in texto and "NBR 6118:2023" in texto
+    assert "V1-1" in texto and "P1-1" in texto and "engenheiro responsável" in texto
