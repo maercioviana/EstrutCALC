@@ -1,3 +1,4 @@
 # SDD ledger — plan: docs/superpowers/plans/2026-11-08-fase-1a.md
 Pre-flight: Task 2->5,6 (Concreto/Aco), 3->7,8 (Viga), 4->5,6 (Check) consistent.
 Task 1: complete (pytest 2/2)
+Task 2: complete (pytest 10 passed)
