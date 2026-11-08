@@ -10,3 +10,5 @@ Task 7: complete (pytest 38 passed, 1 xpassed)
 Task 8: Ruling: nova camada estrutcalc/core/calculo.py (projeto_padrao, calcular_projeto) — a UI não pode calcular e o plano não previa o orquestrador — custo se errado: mover uma função
 Task 8: Ruling: ícones desenhados no próprio projeto (SVG simples) em vez de Lucide — sem rede para baixar e evita dúvida de licença (Lucide é ISC, não MIT) — custo: trocar por conjunto de ícones depois
 Task 8: Ruling: fase 1a ignora viga.distribuidas/pontuais do arquivo; carga vem de g e q (kN/m) em todo o comprimento; fissuração (ELS-W) adiada, flecha elástica informativa — custo: itens da seção 11 do spec ficam para fase 1b
+Task 8: complete (pytest 9 UI tests passed; capturas em docs/; texto das capturas aparece como quadrados só porque o modo offscreen não tem fontes)
+Task 9: Ruling: gerar_memoria(projeto, calculo: ResultadoCalculo, caminho_pdf) — ResultadoCalculo já contém os checks; assinatura do plano tinha parâmetros redundantes — custo: nenhum
