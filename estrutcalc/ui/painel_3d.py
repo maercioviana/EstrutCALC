@@ -6,7 +6,7 @@ from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QGroupBox, QLabel, QPushButton,
-                               QSplitter, QVBoxLayout, QWidget)
+                               QScrollArea, QSplitter, QVBoxLayout, QWidget)
 
 from estrutcalc.core.cena3d import malha
 
@@ -124,7 +124,11 @@ class Painel3D(QWidget):
         col.addStretch(1)
         self.canvas = FigureCanvasQTAgg(Figure(figsize=(7, 6)))
         divisor = QSplitter()
-        divisor.addWidget(coluna)
+        rolagem = QScrollArea()
+        rolagem.setWidgetResizable(True)
+        rolagem.setMinimumWidth(380)
+        rolagem.setWidget(coluna)
+        divisor.addWidget(rolagem)
         divisor.addWidget(self.canvas)
         divisor.setStretchFactor(1, 1)
         raiz = QVBoxLayout(self)

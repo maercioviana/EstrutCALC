@@ -27,3 +27,16 @@ Abra o IngeTrazo e ligue a ponte (aba IA da bandeja lateral → Start bridge). N
 cria um grupo por elemento (prefixo "EstrutCALC - ") em um único passo de desfazer (Ctrl+Z no IngeTrazo desfaz o
 envio todo; reenviar substitui os grupos anteriores do EstrutCALC). "Ler modelo" traz os grupos do IngeTrazo como
 caixas envolventes. A ponte atende **um cliente por vez**: se um assistente (MCP) estiver conectado, feche-o antes.
+
+## Descida de cargas pelo modelo do IngeTrazo (ou IFC)
+1. No IngeTrazo, nomeie os **grupos ou as camadas** com `pilar`/`coluna`, `viga`, `laje`/`piso` ou `parede`/`alvenaria`/`muro`
+   (a camada tem precedência; acentos e maiúsculas não importam). Grupos sem essas palavras são ignorados com aviso.
+2. Ligue a ponte, e na aba 3D clique em "Ler modelo do IngeTrazo". (Um IFC importado também serve.)
+3. Ajuste γ do concreto e da alvenaria, g adicional e q das lajes e clique em "Calcular descida de cargas". O painel de
+   resultados mostra lajes, vigas (apoios, g e q em kN e kN/m), pilares (Ng, Nq e Nk na base de cada trecho) e o equilíbrio
+   entre o total aplicado e o total que chega à base; avisos listam bordas de laje sem viga, vigas com apoios insuficientes,
+   paredes e pilares sem apoio.
+4. Escolha uma viga ou um pilar e envie ao módulo correspondente (cargas características equivalentes, com peso próprio; no
+   pilar, Nk = g + q e momentos zerados: informe os momentos de projeto).
+Método aproximado: lajes repartidas a 45°, vigas por análise 1D com apoios nos pilares e em vigas principais, geometria pela
+caixa envolvente (membros prismáticos alinhados a X/Y/Z). Valores característicos; conferir antes de usar em projeto.
