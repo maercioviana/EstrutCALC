@@ -63,3 +63,11 @@ Fase 8: Ruling: IFC importa só sólidos extrudados de IfcRectangleProfileDef e 
 Fase 8: Ruling: a cena 3D não é gravada no .ecalc (é derivada dos módulos ou importada) — custo: reimportar ao reabrir
 Fase 8: Ruling: executável passou de ~180 MB para 340 MB (ifcopenshell) — build.ps1 agora roda o --autoteste do pacote (cálculo + IFC + DXF) e falha se der erro
 Final: minor (deferred): SKP (via IngeTrazo), DWG, perfil I extrudado só em eixo reto, aberturas/armaduras no IFC, propriedades (psets) e materiais IFC, importar IFC/DXF como modelo de análise, seleção/ocultação de elementos na vista 3D
+Fase 9 (IngeTrazo): complete (pytest 359 passed, 1 xpassed; build ok com autoteste; validado no IngeTrazo real e desfeito)
+Fase 9: Ruling: protocolo da ponte lido do código aberto do IngeTrazo (plugins/ai_bridge.py): TCP 127.0.0.1:4763, JSON por linha {id, tool, args} -> {id, ok, result|error}; ferramentas run_python, query_model, screenshot, undo, redo; sem autenticação; UM cliente por vez
+Fase 9: Ruling: o EstrutCALC abre uma conexão por chamada (não segura a vaga). Confirmado em teste real: com o adaptador MCP do assistente conectado, uma segunda conexão fica sem resposta — o cliente avisa 'um cliente por vez'
+Fase 9: Ruling: validado no IngeTrazo real pela ponte desta sessão: envio de pórtico + perfil I (4 grupos, limites do modelo conferiram), leitura do modelo (vértices via v.position) e desfazer; estado final do documento igual ao inicial (1 grupo 'Engenheiro')
+Fase 9: Ruling: código enviado é só ASCII (ascii() nos literais) e o prefixo dos grupos é 'EstrutCALC - ': a passagem pelo meu adaptador estragou o '·' nos nomes; evita depender de codificação
+Fase 9: Ruling: faces enviadas com orientação anti-horária vista de fora (exigência do IngeTrazo): a malha da cena tinha as tampas invertidas; corrigido em faces_orientadas e testado por volume com sinal (teorema da divergência)
+Fase 9: Ruling: 'Ler modelo' devolve caixas envolventes verticais (o IngeTrazo não informa seção/eixo dos membros)
+Final: minor (deferred): SKP/DAE (o IngeTrazo abre; o EstrutCALC não gera), enviar armaduras/cargas/diagramas ao IngeTrazo, sincronização contínua, instâncias de componente com xform no 'Ler modelo', teste automático contra o IngeTrazo real (só manual, pois exige o app aberto)
