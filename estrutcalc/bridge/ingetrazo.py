@@ -15,7 +15,7 @@ import numpy as np
 
 from estrutcalc.core.cena3d import Elemento3D, malha
 
-PREFIXO = "EstrutCALC · "
+PREFIXO = "EstrutCALC - "   # ASCII: não depende da codificação da ponte
 PORTA_PADRAO = 4763
 CORES = {"pilar": (0.50, 0.55, 0.55), "viga": (0.18, 0.44, 0.77), "laje": (0.18, 0.62, 0.36),
          "parede": (0.76, 0.46, 0.29), "barra": (0.56, 0.27, 0.68)}
@@ -103,8 +103,8 @@ def codigo_para_cena(cena: list, prefixo: str = PREFIXO) -> str:
         dados.append((e.nome, CORES.get(e.categoria, (0.6, 0.6, 0.6)),
                       [[round(float(c), 6) for c in p] for p in v], [list(map(int, f)) for f in faces]))
     return (
-        f"PREFIXO = {prefixo!r}\n"
-        f"DADOS = {dados!r}\n"
+        f"PREFIXO = {ascii(prefixo)}\n"
+        f"DADOS = {ascii(dados)}\n"
         "groups[:] = [g for g in groups if not str(getattr(g, 'name', '')).startswith(PREFIXO)]\n"
         "for nome, cor, verts, faces in DADOS:\n"
         "    m = Mesh()\n"

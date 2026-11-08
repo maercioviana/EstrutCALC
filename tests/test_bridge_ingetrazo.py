@@ -177,13 +177,13 @@ def test_codigo_gerado_executa_com_o_escopo_do_ingetrazo_simulado():
         def __init__(self, mesh, name=""):
             self.mesh, self.name = mesh, name
 
-    antigo = Group(Mesh(), "EstrutCALC · antigo")
+    antigo = Group(Mesh(), "EstrutCALC - antigo")
     outro = Group(Mesh(), "Engenheiro")
     escopo = {"Mesh": Mesh, "Group": Group, "QVector3D": Vec, "groups": [antigo, outro]}
     exec(codigo, escopo)
     nomes = [g.name for g in escopo["groups"]]
-    assert "EstrutCALC · antigo" not in nomes and "Engenheiro" in nomes          # substitui só os do EstrutCALC
-    novos = [g for g in escopo["groups"] if g.name.startswith("EstrutCALC · ")]
+    assert "EstrutCALC - antigo" not in nomes and "Engenheiro" in nomes          # substitui só os do EstrutCALC
+    novos = [g for g in escopo["groups"] if g.name.startswith("EstrutCALC - ")]
     assert len(novos) == len(cena) == 3     # 2 pilares + 1 viga
     assert all(len(g.mesh.faces) == 6 for g in novos)
     assert all(len(f.attrs["color"]) == 4 for g in novos for f in g.mesh.faces)
@@ -203,3 +203,29 @@ def test_ler_modelo_e_interpretar_resposta():
     assert grupos[0].min == (0, 0, 0) and grupos[0].max == (2, 1, 3)
     with pytest.raises(ErroIngeTrazo):
         grupos_de_resultado({"stdout": "", "stderr": "Traceback...", "error": "boom", "changed": False})
+
+
+def test_codigo_gerado_e_somente_ascii_mesmo_com_nomes_acentuados():
+    e = Elemento3D("Pórtico ção", "viga", (0, 0, 0), (2, 0, 0), ("ret", 0.2, 0.4))
+    codigo = codigo_para_cena([e])
+    assert codigo.isascii()
+    escopo = {}
+
+    class _M:
+        def __init__(self):
+            self.n = 0
+
+        def add_face(self, loop):
+            self.n += 1
+
+            class F:
+                attrs = {}
+            return F()
+
+    class _G:
+        def __init__(self, m, name=""):
+            self.name = name
+
+    escopo.update(Mesh=_M, Group=_G, QVector3D=lambda *a: a, groups=[])
+    exec(codigo, escopo)
+    assert escopo["groups"][0].name == "EstrutCALC - Pórtico ção"
