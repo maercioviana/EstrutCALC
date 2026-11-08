@@ -11,9 +11,12 @@ from PySide6.QtWidgets import (QComboBox, QDockWidget, QDoubleSpinBox, QFileDial
 
 from estrutcalc.core.calculo import (AVISO, COBRIMENTO_CM, ResultadoCalculo, calcular_projeto, d_estimado,
                                      projeto_padrao, viga_de_vaos)
+from estrutcalc.core.calculo_laje import ResultadoLajeCalc, calcular_laje
+from estrutcalc.core.laje import Laje
 from estrutcalc.io.projeto import ErroProjeto, Projeto, abrir, salvar
 from estrutcalc.ui.diagramas import VistaDiagramas
 from estrutcalc.ui.icones import icone
+from estrutcalc.ui.painel_laje import PainelLaje
 from estrutcalc.ui.planta import FERRAMENTAS, VistaPlanta
 from estrutcalc.ui.resultados import html_erro, html_resultados
 from estrutcalc.ui.temas import COR_ICONE, aplicar_tema
@@ -48,6 +51,7 @@ class JanelaPrincipal(QMainWindow):
         self.resize(1280, 800)
         self.projeto: Projeto = projeto_padrao()
         self.ultimo_resultado: ResultadoCalculo | None = None
+        self.ultimo_resultado_laje: ResultadoLajeCalc | None = None
         self.caminho_atual: str | None = None
         self.tema = "claro"
         self.pilha_desfazer = QUndoStack(self)
@@ -74,6 +78,9 @@ class JanelaPrincipal(QMainWindow):
         self.vista_planta.posicao_alterada.connect(lambda x: self.statusBar().showMessage(f"x = {x:g} m"))
         self.abas.addTab(self.vista_planta, "Planta")
         self.abas.addTab(self.vista_diagramas, "Diagramas")
+        self.painel_laje = PainelLaje()
+        self.painel_laje.calcular_pedido.connect(self.calcular_laje)
+        self.abas.addTab(self.painel_laje, "Laje")
         self.setCentralWidget(self.abas)
 
     def _criar_propriedades(self):
@@ -188,6 +195,7 @@ class JanelaPrincipal(QMainWindow):
         plan = A("Mostrar planta", "zoom", None, lambda: self.abas.setCurrentWidget(self.vista_planta))
         verif = A("Mostrar verificações", None, None, lambda: self.dock_resultados.show())
         pdf = A("Gerar memória de cálculo (PDF)…", "pdf", "Ctrl+P", self._dialogo_relatorio)
+        pdf_laje = A("Memória de cálculo da laje (PDF)…", "pdf", None, self._dialogo_relatorio_laje)
         claro = A("Tema claro", "tema", None, lambda: self.definir_tema("claro"))
         escuro = A("Tema escuro", "tema", None, lambda: self.definir_tema("escuro"))
         sobre = A("Sobre o EstrutCALC", None, None, self._sobre)
@@ -206,7 +214,7 @@ class JanelaPrincipal(QMainWindow):
         menu("Cargas", [T["pontual"], T["distribuida"]])
         menu("Calcular", [calc])
         menu("Resultados", [diag, plan, verif])
-        menu("Relatório", [pdf])
+        menu("Relatório", [pdf, pdf_laje])
         menu("Ver", [claro, escuro])
         menu("Ajuda", [sobre])
         for nome, acoes in (("Arquivo", [novo, abrir_a, salvar_a]), ("Desenho", [T[n] for n in FERRAMENTAS]),
@@ -334,7 +342,36 @@ class JanelaPrincipal(QMainWindow):
         if self.interativo:
             QMessageBox.warning(self, "EstrutCALC", msg)
 
+    def calcular_laje(self):
+        self.ultimo_resultado_laje = None
+        try:
+            r = calcular_laje(self.painel_laje.ler())
+        except ValueError as e:
+            self.mostrar_erro(str(e))
+            return
+        self.ultimo_resultado_laje = r
+        self.painel_laje.desenhar(r)
+        self.painel_resultados.setHtml(html_resultados(r.checks_por_grupo))
+        self.statusBar().showMessage("Laje calculada.", 4000)
+
+    def gerar_relatorio_laje(self, caminho: str):
+        if self.ultimo_resultado_laje is None:
+            self.calcular_laje()
+        if self.ultimo_resultado_laje is None:
+            return
+        from estrutcalc.report.memoria import gerar_memoria_laje
+        gerar_memoria_laje(self.ultimo_resultado_laje, caminho)
+        self.statusBar().showMessage(f"Memória da laje gerada em {caminho}", 6000)
+
+    def _dialogo_relatorio_laje(self):
+        c, _ = QFileDialog.getSaveFileName(self, "Gerar memória de cálculo da laje",
+                                           f"{self.painel_laje.campo_nome.text()}.pdf", "PDF (*.pdf)")
+        if c:
+            self.gerar_relatorio_laje(c)
+
     def calcular(self):
+        if self.abas.currentWidget() is self.painel_laje:
+            return self.calcular_laje()
         self.ultimo_resultado = None
         if not self._confirmar_edicao():
             return
@@ -352,13 +389,15 @@ class JanelaPrincipal(QMainWindow):
         self.caminho_atual = None
         self.pilha_desfazer.clear()
         self.ultimo_resultado = None
+        self.ultimo_resultado_laje = None
+        self.painel_laje.escrever(Laje())
         self._aplicar(projeto_padrao())
 
     def salvar_projeto(self, caminho: str):
         if not self._confirmar_edicao():
             return
         try:
-            salvar(self.projeto, caminho)
+            salvar(replace(self.projeto, laje=self.painel_laje.para_dict()), caminho)
         except ErroProjeto as e:
             self.mostrar_erro(str(e))
             return
@@ -374,7 +413,11 @@ class JanelaPrincipal(QMainWindow):
         self.caminho_atual = caminho
         self.pilha_desfazer.clear()
         self.ultimo_resultado = None
+        self.ultimo_resultado_laje = None
+        laje, p = p.laje, replace(p, laje=None)
         self._aplicar(p)
+        if laje:
+            self.painel_laje.de_dict(laje)
 
     def gerar_relatorio(self, caminho: str):
         if self.ultimo_resultado is None:

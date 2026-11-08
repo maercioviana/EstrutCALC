@@ -1,8 +1,9 @@
-"""Memória de cálculo em PDF (ReportLab). Cada verificação mostra fórmula, valores, resultado e item da norma."""
+"""Memórias de cálculo em PDF (ReportLab). Cada verificação mostra fórmula, valores, resultado e item da norma."""
 import io
-import math
 import os
 from datetime import date
+from types import SimpleNamespace
+from xml.sax.saxutils import escape
 
 import matplotlib
 from matplotlib.figure import Figure
@@ -15,8 +16,9 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from estrutcalc.core.calculo import AVISO, ResultadoCalculo
+from estrutcalc.core.calculo_laje import ROTULO_BORDA, ResultadoLajeCalc
+from estrutcalc.design.check import valor_formatado
 from estrutcalc.io.projeto import Projeto
-from xml.sax.saxutils import escape
 
 _FONTE = "DejaVuSans"
 
@@ -30,19 +32,58 @@ def _registrar_fontes():
     pdfmetrics.registerFontFamily(_FONTE, normal=_FONTE, bold=_FONTE + "-Bold")
 
 
-def _valor(c) -> str:
-    r = c.resultado
-    if isinstance(r, float) and math.isnan(r):
-        return "—"
-    if c.unidade == "m²":
-        return f"{r * 1e4:.2f} cm²"
-    if c.unidade == "m²/m":
-        return f"{r * 1e4:.2f} cm²/m"
-    if c.unidade == "N":
-        return f"{r / 1e3:.1f} kN"
-    if c.unidade == "m":
-        return f"{r * 1000:.2f} mm"
-    return f"{r:.3f} {c.unidade}".strip()
+def _estilos() -> SimpleNamespace:
+    _registrar_fontes()
+    base = getSampleStyleSheet()
+    n = ParagraphStyle("n", parent=base["Normal"], fontName=_FONTE, fontSize=9, leading=12)
+    h2 = ParagraphStyle("h2", parent=n, fontName=_FONTE + "-Bold", fontSize=11, leading=14, spaceBefore=10, spaceAfter=4)
+    return SimpleNamespace(
+        n=n, h2=h2, h3=ParagraphStyle("h3", parent=h2, fontSize=10),
+        pequeno=ParagraphStyle("p", parent=n, fontSize=7.5, leading=10, textColor=colors.HexColor("#444444")),
+        h1=ParagraphStyle("h1", parent=n, fontName=_FONTE + "-Bold", fontSize=16, leading=20, spaceAfter=6),
+        aviso=ParagraphStyle("a", parent=n, fontName=_FONTE + "-Bold", fontSize=8, textColor=colors.HexColor("#8a1f11")))
+
+
+def _p(texto, estilo):
+    return Paragraph(escape(texto), estilo)
+
+
+def _blocos_checks(grupos: dict, est: SimpleNamespace) -> list:
+    blocos = []
+    for titulo, checks in grupos.items():
+        blocos.append(_p(titulo, est.h3))
+        for c in checks:
+            marca = "" if c.ok is None else ("OK · " if c.ok else "NÃO ATENDE · ")
+            vals = ", ".join(f"{k} = {x:.4g}" for k, x in c.valores.items())
+            blocos.append(_p(f"{marca}{c.nome}: {valor_formatado(c)}", est.n))
+            blocos.append(_p(f"{c.formula}" + (f" · {vals}" if vals else "") + f" · {c.item_norma}", est.pequeno))
+            if c.mensagem:
+                blocos.append(_p(c.mensagem, est.aviso))
+            blocos.append(Spacer(1, 3))
+    return blocos
+
+
+def _tabela(linhas, est) -> Table:
+    t = Table([[_p(a, est.n), _p(b, est.n)] for a, b in linhas], colWidths=[8 * cm, 8 * cm])
+    t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.3, colors.grey)]))
+    return t
+
+
+def _salvar(historia: list, caminho_pdf: str, titulo: str) -> None:
+    def rodape(canvas, doc):
+        canvas.setFont(_FONTE, 7)
+        canvas.drawString(2 * cm, 1.2 * cm, "EstrutCALC · " + AVISO)
+        canvas.drawRightString(A4[0] - 2 * cm, 1.2 * cm, f"Página {doc.page}")
+
+    SimpleDocTemplate(caminho_pdf, pagesize=A4, leftMargin=2 * cm, rightMargin=2 * cm, topMargin=2 * cm,
+                      bottomMargin=2 * cm, title=titulo).build(historia, onFirstPage=rodape, onLaterPages=rodape)
+
+
+def _png(fig: Figure) -> io.BytesIO:
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=150)
+    buf.seek(0)
+    return buf
 
 
 def _figura_diagramas(r: ResultadoCalculo) -> io.BytesIO:
@@ -60,68 +101,82 @@ def _figura_diagramas(r: ResultadoCalculo) -> io.BytesIO:
         if inv:
             ax.invert_yaxis()
     eixos[-1].set_xlabel("x (m)")
-    buf = io.BytesIO()
-    fig.savefig(buf, format="png", dpi=150)
-    buf.seek(0)
-    return buf
+    return _png(fig)
+
+
+def _figura_laje(r: ResultadoLajeCalc) -> io.BytesIO:
+    fig = Figure(figsize=(7.2, 2.6), tight_layout=True)
+    u = r.unitario
+    dados = [(r.mx / 1e3, "Mx (kN·m/m)", "RdBu_r"), (r.my / 1e3, "My (kN·m/m)", "RdBu_r"),
+             (r.w * 1000, "Flecha (mm)", "viridis")]
+    for k, (z, titulo, mapa) in enumerate(dados, 1):
+        ax = fig.add_subplot(1, 3, k)
+        lim = max(abs(z.min()), abs(z.max())) or 1.0
+        kw = dict(vmin=-lim, vmax=lim) if mapa == "RdBu_r" else {}
+        cs = ax.contourf(u.x, u.y, z, 14, cmap=mapa, **kw)
+        fig.colorbar(cs, ax=ax, shrink=0.8)
+        ax.set_title(titulo, fontsize=8)
+        ax.set_aspect("equal")
+    return _png(fig)
 
 
 def gerar_memoria(projeto: Projeto, calculo: ResultadoCalculo, caminho_pdf: str) -> None:
-    _registrar_fontes()
-    base = getSampleStyleSheet()
-    n = ParagraphStyle("n", parent=base["Normal"], fontName=_FONTE, fontSize=9, leading=12)
-    pequeno = ParagraphStyle("p", parent=n, fontSize=7.5, leading=10, textColor=colors.HexColor("#444444"))
-    h1 = ParagraphStyle("h1", parent=n, fontName=_FONTE + "-Bold", fontSize=16, leading=20, spaceAfter=6)
-    h2 = ParagraphStyle("h2", parent=n, fontName=_FONTE + "-Bold", fontSize=11, leading=14, spaceBefore=10, spaceAfter=4)
-    aviso = ParagraphStyle("a", parent=n, fontName=_FONTE + "-Bold", fontSize=8, textColor=colors.HexColor("#8a1f11"))
-
-    def P(t, e=n):
-        return Paragraph(escape(t), e)
-
+    est = _estilos()
     v, s = projeto.viga, projeto.secao
     xs = sorted(a.x for a in v.apoios)
     vaos = "; ".join(f"{b - a:g}" for a, b in zip(xs, xs[1:]))
-    historia = [P("EstrutCALC — Memória de cálculo", h1),
-                P(f"Projeto: {projeto.nome} · Data: {date.today():%d/%m/%Y}"), Spacer(1, 4), P(AVISO, aviso),
-                P("1. Dados de entrada", h2)]
-    dados = [["Vãos (m)", vaos], ["Balanço à direita (m)", f"{v.comprimento - xs[-1]:g}"],
-             ["Apoio inicial", min(v.apoios, key=lambda a: a.x).tipo],
+    dados = [["Vãos (m)", vaos], ["Balanço à direita (m)", f"{v.comprimento - (xs[-1] if xs else 0):g}"],
+             ["Apoio inicial", min(v.apoios, key=lambda a: a.x).tipo if v.apoios else "—"],
              ["Seção b × h (cm)", f"{s['b'] * 100:g} × {s['h'] * 100:g}"],
              ["Altura útil d estimada (cm)", f"{s['d'] * 100:.1f}"],
              ["Classe de agressividade / cobrimento (cm)", f"{s.get('classe', '')} / {s.get('cobrimento', 0) * 100:g}"],
              ["Concreto fck (MPa)", f"{projeto.fck_MPa:g}"], ["Aço", projeto.aco],
              ["Carga permanente g (kN/m)", f"{projeto.cargas_g / 1e3:g}"],
              ["Carga variável q (kN/m)", f"{projeto.cargas_q / 1e3:g}"]]
-    t = Table([[P(a), P(b)] for a, b in dados], colWidths=[8 * cm, 8 * cm])
-    t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.3, colors.grey)]))
-    historia += [t, P("2. Hipóteses e normas", h2),
-                 P("Concreto armado conforme ABNT NBR 6118:2023; combinações de ações conforme ABNT NBR 8681 "
+    dados += [[f"Carga pontual {i + 1} em x = {c.x:g} m ({c.tipo})", f"{c.P / 1e3:g} kN"]
+              for i, c in enumerate(v.pontuais)]
+    dados += [[f"Carga distribuída {i + 1} de {c.x0:g} a {c.x1:g} m ({c.tipo})", f"{c.q / 1e3:g} kN/m"]
+              for i, c in enumerate(v.distribuidas)]
+    historia = [_p("EstrutCALC — Memória de cálculo", est.h1),
+                _p(f"Projeto: {projeto.nome} · Data: {date.today():%d/%m/%Y}", est.n), Spacer(1, 4),
+                _p(AVISO, est.aviso), _p("1. Dados de entrada", est.h2), _tabela(dados, est),
+                _p("2. Hipóteses e normas", est.h2),
+                _p("Concreto armado conforme ABNT NBR 6118:2023; combinações de ações conforme ABNT NBR 8681 "
                    "(γg = γq = 1,4 no ELU; ψ2 = 0,3 na combinação quase permanente). Análise elástica linear "
                    "por elementos de barra (Euler-Bernoulli), com EI = Ecs·b·h³/12 (seção bruta). "
-                   "Flexão pelo diagrama retangular simplificado; cisalhamento pelo Modelo I (θ = 45°)."),
-                 P("3. Esforços e diagramas", h2),
-                 P(f"Momento positivo máximo Md = {calculo.md_pos / 1e3:.2f} kN·m · "
+                   "Flexão pelo diagrama retangular simplificado; cisalhamento pelo Modelo I (θ = 45°).", est.n),
+                _p("3. Esforços e diagramas", est.h2),
+                _p(f"Momento positivo máximo Md = {calculo.md_pos / 1e3:.2f} kN·m · "
                    f"momento negativo máximo Md = {calculo.md_neg / 1e3:.2f} kN·m · "
-                   f"cortante máximo Vd = {calculo.vd / 1e3:.2f} kN"),
-                 Image(_figura_diagramas(calculo), width=16 * cm, height=13.8 * cm)]
-    historia.append(P("4. Verificações e dimensionamento", h2))
-    for titulo, checks in calculo.checks_por_grupo.items():
-        historia.append(P(titulo, ParagraphStyle("g", parent=h2, fontSize=10)))
-        for c in checks:
-            marca = "" if c.ok is None else ("OK · " if c.ok else "NÃO ATENDE · ")
-            vals = ", ".join(f"{k} = {x:.4g}" for k, x in c.valores.items())
-            historia.append(P(f"{marca}{c.nome}: {_valor(c)}"))
-            historia.append(P(f"{c.formula}" + (f" · {vals}" if vals else "") + f" · {c.item_norma}", pequeno))
-            if c.mensagem:
-                historia.append(P(c.mensagem, aviso))
-            historia.append(Spacer(1, 3))
-    historia += [Spacer(1, 10), P(AVISO, aviso)]
+                   f"cortante máximo Vd = {calculo.vd / 1e3:.2f} kN", est.n),
+                Image(_figura_diagramas(calculo), width=16 * cm, height=13.8 * cm),
+                _p("4. Verificações e dimensionamento", est.h2),
+                *_blocos_checks(calculo.checks_por_grupo, est), Spacer(1, 10), _p(AVISO, est.aviso)]
+    _salvar(historia, caminho_pdf, "Memória de cálculo — EstrutCALC")
 
-    def rodape(canvas, doc):
-        canvas.setFont(_FONTE, 7)
-        canvas.drawString(2 * cm, 1.2 * cm, "EstrutCALC · " + AVISO)
-        canvas.drawRightString(A4[0] - 2 * cm, 1.2 * cm, f"Página {doc.page}")
 
-    SimpleDocTemplate(caminho_pdf, pagesize=A4, leftMargin=2 * cm, rightMargin=2 * cm, topMargin=2 * cm,
-                      bottomMargin=2 * cm, title="Memória de cálculo — EstrutCALC").build(
-        historia, onFirstPage=rodape, onLaterPages=rodape)
+def gerar_memoria_laje(calculo: ResultadoLajeCalc, caminho_pdf: str) -> None:
+    est = _estilos()
+    l = calculo.laje
+    dados = [["Dimensões lx × ly (m)", f"{l.lx:g} × {l.ly:g}"], ["Espessura h (cm)", f"{l.h * 100:g}"],
+             *[[f"Borda {ROTULO_BORDA[b]}", l.bordas[b]] for b in ("x0", "x1", "y0", "y1")],
+             ["Peso próprio incluído", "sim (25 kN/m³·h)" if l.peso_proprio else "não"],
+             ["Carga permanente adicional (kN/m²)", f"{l.g_adicional / 1e3:g}"],
+             ["Carga variável q (kN/m²)", f"{l.q / 1e3:g}"], ["Concreto fck (MPa)", f"{l.fck_MPa:g}"],
+             ["Classe de agressividade", l.classe]]
+    historia = [_p("EstrutCALC — Memória de cálculo de laje maciça", est.h1),
+                _p(f"Laje: {l.nome} · Data: {date.today():%d/%m/%Y}", est.n), Spacer(1, 4), _p(AVISO, est.aviso),
+                _p("1. Dados de entrada", est.h2), _tabela(dados, est),
+                _p("2. Hipóteses e normas", est.h2),
+                _p("Laje maciça retangular de concreto armado conforme ABNT NBR 6118:2023, carga uniforme, bordas "
+                   "apoiadas ou engastadas. Esforços por análise elástica de placa fina (Kirchhoff) por diferenças "
+                   "finitas, com ν = 0,2 e D = Ecs·h³/(12(1−ν²)); dimensionamento por faixa de 1 m pelo diagrama "
+                   "retangular simplificado. Combinações: ELU 1,4·g + 1,4·q; ELS quase permanente g + ψ2·q "
+                   "(ψ2 = 0,3). Cisalhamento e fissuração não são verificados nesta versão.", est.n),
+                _p("3. Momentos e flecha", est.h2),
+                _p(f"Mx+ = {calculo.md_x_pos / 1e3:.2f} kN·m/m · My+ = {calculo.md_y_pos / 1e3:.2f} kN·m/m · "
+                   f"flecha elástica máxima = {calculo.flecha_max * 1000:.2f} mm", est.n),
+                Image(_figura_laje(calculo), width=16 * cm, height=5.8 * cm),
+                _p("4. Verificações e dimensionamento", est.h2),
+                *_blocos_checks(calculo.checks_por_grupo, est), Spacer(1, 10), _p(AVISO, est.aviso)]
+    _salvar(historia, caminho_pdf, "Memória de cálculo de laje — EstrutCALC")

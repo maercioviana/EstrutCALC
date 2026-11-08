@@ -31,3 +31,16 @@ def test_pdf_com_secao_insuficiente_nao_quebra(tmp_path):
     f = tmp_path / "m.pdf"
     gerar_memoria(p, r, str(f))
     assert "insuficiente" in _texto(str(f))
+
+
+def test_memoria_da_laje_tem_dados_normas_e_armaduras(tmp_path):
+    from estrutcalc.core.calculo_laje import calcular_laje
+    from estrutcalc.core.laje import Laje
+    from estrutcalc.report.memoria import gerar_memoria_laje
+    l = Laje(lx=4.0, ly=5.0, bordas={"x0": "engastada", "x1": "apoiada", "y0": "apoiada", "y1": "apoiada"})
+    f = tmp_path / "laje.pdf"
+    gerar_memoria_laje(calcular_laje(l), str(f))
+    texto = _texto(str(f))
+    assert "laje maciça" in texto and "NBR 6118:2023" in texto
+    assert "negativa" in texto and "Detalhamento" in texto and "φ" in texto
+    assert "engenheiro responsável" in texto
