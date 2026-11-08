@@ -1,0 +1,53 @@
+"""Arquivo de projeto .ecalc (JSON versionado)."""
+import json
+from dataclasses import asdict, dataclass
+
+from estrutcalc.core.viga import Apoio, CargaDistribuida, CargaPontual, Viga
+
+VERSAO = 1
+
+
+class ErroProjeto(Exception):
+    """Falha ao ler ou gravar um arquivo de projeto."""
+
+
+@dataclass
+class Projeto:
+    nome: str
+    viga: Viga
+    secao: dict  # b, h, d em metros
+    fck_MPa: float
+    aco: str
+    cargas_g: float  # N/m
+    cargas_q: float  # N/m
+
+
+def salvar(projeto: Projeto, caminho: str) -> None:
+    dados = {"versao": VERSAO, **asdict(projeto)}
+    try:
+        with open(caminho, "w", encoding="utf-8") as f:
+            json.dump(dados, f, ensure_ascii=False, indent=2)
+    except OSError as e:
+        raise ErroProjeto(f"Não foi possível salvar o arquivo: {e}") from e
+
+
+def abrir(caminho: str) -> Projeto:
+    try:
+        with open(caminho, encoding="utf-8") as f:
+            dados = json.load(f)
+    except OSError as e:
+        raise ErroProjeto(f"Não foi possível abrir o arquivo: {e}") from e
+    except ValueError as e:
+        raise ErroProjeto("O arquivo não é um projeto EstrutCALC válido.") from e
+    if not isinstance(dados, dict) or dados.get("versao") != VERSAO:
+        raise ErroProjeto("Versão de arquivo desconhecida; este projeto não pode ser aberto.")
+    try:
+        v = dados["viga"]
+        viga = Viga(v["comprimento"], v["ei"],
+                    [Apoio(**a) for a in v["apoios"]],
+                    [CargaDistribuida(**c) for c in v["distribuidas"]],
+                    [CargaPontual(**c) for c in v["pontuais"]])
+        return Projeto(dados["nome"], viga, dados["secao"], dados["fck_MPa"], dados["aco"],
+                       dados["cargas_g"], dados["cargas_q"])
+    except (KeyError, TypeError) as e:
+        raise ErroProjeto("O arquivo de projeto está incompleto ou danificado.") from e
