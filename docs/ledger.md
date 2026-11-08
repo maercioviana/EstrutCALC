@@ -43,3 +43,10 @@ Fase 5: Ruling: campo do Projeto chamado barra_aco (e não aco) porque já exist
 Fase 5: Ruling: teste de continuidade FLT em Lr com tolerância 1% — a norma usa a constante aproximada 0,039 em Mcr, então Mcr(λr) ≈ Mr (0,2%)
 Fase 5: Ruling: tabela F.1 aplicada ao I laminado/soldado; alma comprimida com Q usa σ = fy (conservador) — custo: Qa levemente menor
 Final: minor (deferred): sem catálogo de perfis (W/HP/VS), sem barras de seção composta, sem ligações, sem alma esbelta (anexo H), sem flexão em perfis U/L/tubos, sem estabilidade global; flexão oblíqua e Cb manual (assistente só para viga biapoiada com carga uniforme)
+Fase 6 (madeira NBR 7190): complete (pytest 274 passed, 1 xpassed; build ok; captura docs/captura-madeira.png)
+Fase 6: Ruling (decisão do autor, 'misto etiquetado'): confirmado da 7190-1:2022 = kmod,1·kmod,2 (0,70 longa duração/umidade 1), kM 0,7, γg 1,4/1,0, γq 1,5, ψ2 0,3, fmd = fc0d; o resto (γw, demais kmod, classes, estabilidade λ ≤ 80, cisalhamento, flecha L/200) da 7190:1997 (cancelada) — cada Check cita a edição de origem; PARAMETROS editáveis — custo: resultados podem divergir da 2022, que mudou as equações de estabilidade
+Fase 6: Ruling: peças com λ > 80 reprovam com mensagem (equações da 2022 não obtidas) em vez de usar o método da 1997 para esbeltas
+Fase 6: Ruling: ft0k padrão = fc0k (conservador); classes só dicotiledôneas C20/C30/C40/C60 de 1997 — o autor confere e digita as da 2022
+Fase 6: Ruling: criado core/desenho_utilizacao.py para o gráfico de aproveitamento; o módulo de aço ainda tem cópia inline (refatorar depois)
+Final: minor (deferred): sem coníferas, madeira laminada colada/MLC com kmod próprio, compressão normal/inclinada, ligações, vigas com instabilidade lateral (flambagem lateral), seção composta, fluência na flecha
+Final: minor (deferred): pip install cryptography feito no ambiente de desenvolvimento só para ler um PDF de pesquisa criptografado (não é dependência do aplicativo)
