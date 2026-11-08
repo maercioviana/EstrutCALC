@@ -20,3 +20,8 @@ Final: minor (deferred): fórmulas e coeficientes da NBR 6118:2023/8681 (fct, Ec
 Fase 1b: complete (pytest 85 passed, 1 xpassed; build ok; captura docs/captura-1b.png)
 Fase 1b: Ruling: arrastar apoios/cargas para mover não implementado (só criar/apagar) — estava fora do escopo do plano 1b — custo: refazer para mover
 Fase 1b: Ruling: ELS-W e flecha com inércia fissurada continuam fora — dependem de fórmulas da norma que não pude conferir — custo: fase própria
+Fase 2 (lajes): complete (pytest 117 passed, 1 xpassed; build ok; captura docs/captura-laje.png)
+Fase 2: Ruling: placa por diferenças finitas em vez de tabelas de coeficientes (Marcus/Czerny/Bares) — não consigo reproduzir tabelas de memória e o método numérico é verificável contra Navier e Timoshenko — custo: resultados diferem alguns % de programas que usam tabelas
+Fase 2: Ruling: teste da laje esbelta corrigido (My máximo ocorre perto das bordas curtas, confirmado por Navier) — expectativa original estava errada, não o solver
+Fase 2: Ruling: grade limitada a ~2500 incógnitas (solver denso) — evita memória de centenas de MB em lajes muito esbeltas — custo: precisão ~1-2% nelas
+Final: minor (deferred): cisalhamento da laje (VRd1) e fissuração/flecha fissurada não verificados; bordas livres e lajes não retangulares fora do escopo; coeficientes de lajes (h mín 8 cm, As,min 0,67 ρmin, cobrimentos, espaçamentos) escritos de memória — o autor confere
