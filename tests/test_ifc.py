@@ -78,3 +78,27 @@ def test_cena_vazia_exporta_estrutura_sem_elementos(tmp_path):
     f = str(tmp_path / "v.ifc")
     exportar_ifc([], f)
     assert len(ifcopenshell.open(f).by_type("IfcProject")) == 1
+
+
+def test_geometria_independente_com_o_motor_do_ifcopenshell(cena, tmp_path):
+    """Confere o IFC com o motor geométrico do IfcOpenShell, não com as convenções deste projeto."""
+    import ifcopenshell.geom
+    f = str(tmp_path / "g.ifc")
+    exportar_ifc(cena, f)
+    m = ifcopenshell.open(f)
+    cfg = ifcopenshell.geom.settings()
+    pilar = next(c for c in m.by_type("IfcColumn") if c.Name == "P2-1")
+    v = np.array(ifcopenshell.geom.create_shape(cfg, pilar).geometry.verts).reshape(-1, 3)
+    assert v.min(axis=0) == pytest.approx((5.0 - 0.20, -0.125, 0.0), abs=1e-6)
+    assert v.max(axis=0) == pytest.approx((5.0 + 0.20, 0.125, 3.0), abs=1e-6)
+    viga = next(b for b in m.by_type("IfcBeam") if b.Name == "V2-1")
+    w = np.array(ifcopenshell.geom.create_shape(cfg, viga).geometry.verts).reshape(-1, 3)
+    assert w.min(axis=0) == pytest.approx((0.0, -0.10, 6.0 - 0.25), abs=1e-6)
+    assert w.max(axis=0) == pytest.approx((5.0, 0.10, 6.0 + 0.25), abs=1e-6)
+
+
+def test_unidade_do_projeto_ifc_e_metro(cena, tmp_path):
+    import ifcopenshell.util.unit
+    f = str(tmp_path / "u.ifc")
+    exportar_ifc(cena, f)
+    assert ifcopenshell.util.unit.calculate_unit_scale(ifcopenshell.open(f)) == pytest.approx(1.0)

@@ -21,6 +21,8 @@ from estrutcalc.core.barra_aco import BarraAco
 from estrutcalc.core.barra_madeira import BarraMadeira
 from estrutcalc.core.calculo_alvenaria import ResultadoAlvenaria, calcular_parede
 from estrutcalc.core.parede_alvenaria import ParedeAlvenaria
+from estrutcalc.core import cena3d
+from estrutcalc.io import dxf as io_dxf, ifc as io_ifc
 from estrutcalc.core.calculo_madeira import ResultadoMadeira, calcular_barra_madeira
 from estrutcalc.core.calculo_aco import ResultadoAco, calcular_barra_aco
 from estrutcalc.io.projeto import ErroProjeto, Projeto, abrir, salvar
@@ -28,6 +30,7 @@ from estrutcalc.ui.diagramas import VistaDiagramas
 from estrutcalc.ui.icones import icone
 from estrutcalc.ui.painel_laje import PainelLaje
 from estrutcalc.ui.painel_aco import PainelAco
+from estrutcalc.ui.painel_3d import Painel3D
 from estrutcalc.ui.painel_alvenaria import PainelAlvenaria
 from estrutcalc.ui.painel_madeira import PainelMadeira
 from estrutcalc.ui.painel_pilar import PainelPilar
@@ -72,6 +75,7 @@ class JanelaPrincipal(QMainWindow):
         self.ultimo_resultado_aco: ResultadoAco | None = None
         self.ultimo_resultado_madeira: ResultadoMadeira | None = None
         self.ultimo_resultado_alvenaria: ResultadoAlvenaria | None = None
+        self.cena: list = []
         self.caminho_atual: str | None = None
         self.tema = "claro"
         self.pilha_desfazer = QUndoStack(self)
@@ -116,6 +120,14 @@ class JanelaPrincipal(QMainWindow):
         self.painel_alvenaria = PainelAlvenaria()
         self.painel_alvenaria.calcular_pedido.connect(self.calcular_alvenaria)
         self.abas.addTab(self.painel_alvenaria, "Alvenaria")
+        self.painel_3d = Painel3D()
+        self.painel_3d.montar_pedido.connect(self.montar_cena_3d)
+        self.painel_3d.limpar_pedido.connect(self.limpar_cena_3d)
+        self.painel_3d.importar_ifc_pedido.connect(self._dialogo_importar_ifc)
+        self.painel_3d.importar_dxf_pedido.connect(self._dialogo_importar_dxf)
+        self.painel_3d.exportar_ifc_pedido.connect(self._dialogo_exportar_ifc)
+        self.painel_3d.exportar_dxf_pedido.connect(self._dialogo_exportar_dxf)
+        self.abas.addTab(self.painel_3d, "3D")
         self.setCentralWidget(self.abas)
 
     def _criar_propriedades(self):
@@ -203,6 +215,10 @@ class JanelaPrincipal(QMainWindow):
         novo = A("Novo", "novo", "Ctrl+N", self.novo_projeto)
         abrir_a = A("Abrir…", "abrir", "Ctrl+O", self._dialogo_abrir)
         salvar_a = A("Salvar", "salvar", "Ctrl+S", self._dialogo_salvar)
+        imp_ifc = A("Importar IFC…", None, None, self._dialogo_importar_ifc)
+        imp_dxf = A("Importar DXF (eixos de barras)…", None, None, self._dialogo_importar_dxf)
+        exp_ifc = A("Exportar IFC…", None, None, self._dialogo_exportar_ifc)
+        exp_dxf = A("Exportar DXF (elevação)…", None, None, lambda: self._dialogo_exportar_dxf("elevacao"))
         sair = A("Sair", None, "Ctrl+Q", self.close)
         desfazer = self.pilha_desfazer.createUndoAction(self, "Desfazer")
         desfazer.setShortcut(QKeySequence("Ctrl+Z"))
@@ -248,7 +264,7 @@ class JanelaPrincipal(QMainWindow):
                 else:
                     m.addAction(a)
 
-        menu("Arquivo", [novo, abrir_a, salvar_a, None, sair])
+        menu("Arquivo", [novo, abrir_a, salvar_a, None, imp_ifc, imp_dxf, exp_ifc, exp_dxf, None, sair])
         menu("Editar", [desfazer, refazer])
         menu("Modelo", [T["selecionar"], T["viga"], T["articulado"], T["engaste"], T["apagar"]])
         menu("Cargas", [T["pontual"], T["distribuida"]])
@@ -516,6 +532,113 @@ class JanelaPrincipal(QMainWindow):
                                            f"{self.painel_madeira.campo_nome.text()}.pdf", "PDF (*.pdf)")
         if c:
             self.gerar_relatorio_madeira(c)
+
+    # ---------- cena 3D, IFC e DXF ----------
+    def _definir_cena(self, cena: list, avisos: list | None = None):
+        self.cena = cena
+        self.painel_3d.desenhar(cena)
+        if avisos:
+            self.painel_resultados.setHtml("<h3>Avisos</h3>" + "".join(f"<p>{a}</p>" for a in avisos))
+
+    def montar_cena_3d(self):
+        p3 = self.painel_3d
+        construtores = {
+            "Pórtico": lambda: cena3d.cena_do_portico(self.painel_portico.ler()),
+            "Viga": lambda: cena3d.cena_da_viga(self.projeto),
+            "Pilar": lambda: cena3d.cena_do_pilar(self.painel_pilar.ler()),
+            "Laje": lambda: cena3d.cena_da_laje(self.painel_laje.ler()),
+            "Barra de aço": lambda: cena3d.cena_da_barra_aco(self.painel_aco.ler(),
+                                                              self.painel_aco.campo_vao.value() or 3.0),
+            "Peça de madeira": lambda: cena3d.cena_da_madeira(self.painel_madeira.ler(),
+                                                              self.painel_madeira.campo_vao.value() or 3.0),
+            "Parede de alvenaria": lambda: cena3d.cena_da_parede(self.painel_alvenaria.ler())}
+        cena, cursor = [], 0.0
+        try:
+            for nome in p3.modulos_marcados():
+                grupo = construtores[nome]()
+                xs = [x for e in grupo for x in cena3d.malha(e)[0][:, 0]]
+                dx = cursor - min(xs)
+                for e in grupo:
+                    e.p0 = (e.p0[0] + dx, e.p0[1], e.p0[2])
+                    e.p1 = (e.p1[0] + dx, e.p1[1], e.p1[2])
+                cursor = max(xs) + dx + 2.0
+                cena += grupo
+        except ValueError as e:
+            self.mostrar_erro(str(e))
+            return
+        self._definir_cena(cena, [] if cena else ["Nenhum módulo marcado para a cena."])
+        self.statusBar().showMessage(f"Cena 3D com {len(cena)} elementos.", 4000)
+
+    def limpar_cena_3d(self):
+        self._definir_cena([])
+
+    def importar_ifc(self, caminho: str):
+        try:
+            cena, avisos = io_ifc.importar_ifc(caminho)
+        except ValueError as e:
+            self.mostrar_erro(str(e))
+            return
+        self._definir_cena(cena, avisos)
+        self.abas.setCurrentWidget(self.painel_3d)
+
+    def importar_dxf(self, caminho: str):
+        try:
+            cena, avisos = io_dxf.importar_dxf(caminho, unidade=self.painel_3d.combo_unidade.currentText(),
+                                               plano=self.painel_3d.combo_plano.currentText())
+        except ValueError as e:
+            self.mostrar_erro(str(e))
+            return
+        self._definir_cena(cena, avisos)
+        self.abas.setCurrentWidget(self.painel_3d)
+
+    def _cena_para_exportar(self) -> list | None:
+        if not self.cena:
+            self.mostrar_erro("A cena 3D está vazia: monte a cena do projeto ou importe um arquivo antes de exportar.")
+            return None
+        return self.cena
+
+    def exportar_ifc(self, caminho: str):
+        cena = self._cena_para_exportar()
+        if cena is None:
+            return
+        try:
+            io_ifc.exportar_ifc(cena, caminho, nome_projeto=self.projeto.nome)
+        except ValueError as e:
+            self.mostrar_erro(str(e))
+            return
+        self.statusBar().showMessage(f"IFC gravado em {caminho}", 6000)
+
+    def exportar_dxf(self, caminho: str, vista: str = "elevacao"):
+        cena = self._cena_para_exportar()
+        if cena is None:
+            return
+        try:
+            io_dxf.exportar_dxf(cena, caminho, vista=vista)
+        except ValueError as e:
+            self.mostrar_erro(str(e))
+            return
+        self.statusBar().showMessage(f"DXF ({vista}) gravado em {caminho}", 6000)
+
+    def _dialogo_importar_ifc(self):
+        c, _ = QFileDialog.getOpenFileName(self, "Importar IFC", "", "IFC (*.ifc)")
+        if c:
+            self.importar_ifc(c)
+
+    def _dialogo_importar_dxf(self):
+        c, _ = QFileDialog.getOpenFileName(self, "Importar DXF (eixos de barras)", "", "DXF (*.dxf)")
+        if c:
+            self.importar_dxf(c)
+
+    def _dialogo_exportar_ifc(self):
+        c, _ = QFileDialog.getSaveFileName(self, "Exportar IFC", f"{self.projeto.nome}.ifc", "IFC (*.ifc)")
+        if c:
+            self.exportar_ifc(c)
+
+    def _dialogo_exportar_dxf(self, vista: str):
+        c, _ = QFileDialog.getSaveFileName(self, f"Exportar DXF ({vista})", f"{self.projeto.nome}-{vista}.dxf",
+                                           "DXF (*.dxf)")
+        if c:
+            self.exportar_dxf(c, vista)
 
     def calcular_alvenaria(self):
         self.ultimo_resultado_alvenaria = None
