@@ -132,3 +132,53 @@ def test_acos_predefinidos():
     assert (A572_50.fy, A572_50.fu) == (345e6, 450e6)
     with pytest.raises(ValueError):
         AcoEstrutural("x", 0, 400)
+
+
+# ---- cobertura dos ramos de perfil laminado e das proteções (revisão geral) ----
+def test_fator_q_mesa_laminada_nas_tres_faixas():
+    ef = math.sqrt(200e9 / 250e6)
+    ok = fator_q(perfil(bf=300, tf=10, tw=8), A36, laminado=True)            # b/t = 15 ≤ 0,56·√(E/fy) = 15,84
+    assert ok["Qs"] == 1.0
+    medio = fator_q(perfil(bf=360, tf=10, tw=8), A36, laminado=True)          # b/t = 18: faixa intermediária
+    assert medio["Qs"] == pytest.approx(1.415 - 0.74 * 18 * math.sqrt(250e6 / 200e9), rel=1e-9)
+    esbelto = fator_q(perfil(bf=640, tf=10, tw=8), A36, laminado=True)        # b/t = 32 > 1,03·√(E/fy) = 29,1
+    assert esbelto["Qs"] == pytest.approx(0.69 * 200e9 / (250e6 * 32**2), rel=1e-9)
+    assert ef == pytest.approx(28.28, abs=0.01)
+
+
+def test_flm_laminado_semicompacta_e_esbelta():
+    fy, e = 250e6, 200e9
+    sr = 0.3 * fy
+    for bf, esbelta in ((250, False), (600, True)):
+        p = perfil(bf=bf, tf=10, tw=8)
+        lam = bf / 2 / 10
+        mp = min(p.Zx * fy, 1.5 * p.Wx * fy)
+        mr = (fy - sr) * p.Wx
+        lp, lr = 0.38 * math.sqrt(e / fy), 0.83 * math.sqrt(e / (fy - sr))
+        esperado = (min(0.69 * e * p.Wx / lam**2, mp) if esbelta else mp - (mp - mr) * (lam - lp) / (lr - lp))
+        assert lam > (lr if esbelta else lp)
+        assert momento_x(p, A36, True, Lb=0.3, cb=1.0)["mn_flm"] == pytest.approx(esperado, rel=1e-9)
+
+
+def test_momento_y_laminado_intermediario_e_esbelto():
+    fy, e = 250e6, 200e9
+    sr = 0.3 * fy
+    for bf, esbelta in ((250, False), (600, True)):
+        p = perfil(bf=bf, tf=10, tw=8)
+        lam = bf / 2 / 10
+        mp = min(p.Zy * fy, 1.5 * p.Wy * fy)
+        lp, lr = 0.38 * math.sqrt(e / fy), 0.83 * math.sqrt(e / (fy - sr))
+        esperado = (min(0.69 * e * p.Wy / lam**2, mp) if esbelta
+                    else mp - (mp - (fy - sr) * p.Wy) * (lam - lp) / (lr - lp))
+        assert momento_y(p, A36, True)["Mn"] == pytest.approx(esperado, rel=1e-9)
+
+
+def test_protecoes_de_entrada_do_aco():
+    p = perfil(tw=8)
+    with pytest.raises(ValueError):
+        resistencia_tracao(p, A36, area_furos=1.0)                      # furos maiores que a seção
+    with pytest.raises(ValueError):
+        resistencia_compressao(p, A36, False, 0.0, 3.0, 3.0)
+    with pytest.raises(ValueError):
+        momento_x(p, A36, False, Lb=0.0, cb=1.0)
+    assert interacao(10, 0, 1, 1, 0, 1) == math.inf

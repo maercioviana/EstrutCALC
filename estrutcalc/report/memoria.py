@@ -308,14 +308,7 @@ def _figura_aco(r: ResultadoAco) -> io.BytesIO:
     ax.set_ylim(-d * 0.6, d * 0.6)
     ax.set_aspect("equal")
     ax.set_title(f"Perfil I {d:g}×{bf:g}×{tf:g}×{tw:g} mm", fontsize=8)
-    axu = fig.add_subplot(1, 2, 2)
-    nomes = list(r.utilizacao)
-    valores = [r.utilizacao[n] for n in nomes]
-    axu.barh(nomes, valores, color=["#c0392b" if v > 1 else "#2e9e5b" for v in valores])
-    axu.axvline(1.0, color="#333", lw=1.2, ls="--")
-    axu.set_xlim(0, max(1.2, max(valores, default=0) * 1.1))
-    axu.set_title("Aproveitamento (Sd/Rd)", fontsize=8)
-    axu.invert_yaxis()
+    desenhar_utilizacao(fig.add_subplot(1, 2, 2), r.utilizacao)
     return _png(fig)
 
 

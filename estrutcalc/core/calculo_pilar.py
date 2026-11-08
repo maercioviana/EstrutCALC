@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from estrutcalc.core.pilar import Pilar
 from estrutcalc.design.check import Check
 from estrutcalc.design.pilar import (alfa_b, esbeltez, lambda1, m1d_min, momento_total_padrao)
-from estrutcalc.design.secao_pilar import Barra, curva_NM, layout_barras, momento_resistente
+from estrutcalc.design.secao_pilar import curva_NM, layout_barras, momento_resistente
 from estrutcalc.materials.aco import Aco
 from estrutcalc.materials.concreto import Concreto
 

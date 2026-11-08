@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from estrutcalc.analysis.portico2d import ResultadoPortico2D, combinar, resolver_portico
+from estrutcalc.analysis.portico2d import combinar, resolver_portico
 from estrutcalc.core.calculo import d_estimado
 from estrutcalc.core.calculo_pilar import calcular_pilar
 from estrutcalc.core.pilar import Pilar
@@ -144,7 +144,7 @@ def calcular_portico(p: Portico) -> ResultadoPortico:
             nome, r = melhor
             ok = bool(r.barras)
             checks = []
-            for g, cs in r.checks_por_grupo.items():
+            for _g, cs in r.checks_por_grupo.items():
                 for c in cs:
                     if c.ok is False or "adotada" in c.nome or "Estribos" in c.nome:
                         checks.append(c)

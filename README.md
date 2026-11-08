@@ -1,7 +1,48 @@
 # EstrutCALC
 
-Software livre (MIT) de cálculo estrutural para Windows, em Python. Fase 1a: viga contínua de
-concreto armado (NBR 6118:2023), diagramas e memória de cálculo em PDF.
+Software livre (MIT) de cálculo estrutural para Windows, em Python (PySide6). Escrito do zero, sem código nem
+recursos de nenhum programa comercial.
 
-Ferramenta de apoio; o engenheiro responsável confere e assina (ART/RRT).
-Não contém código nem recursos de nenhum programa comercial.
+> **Ferramenta de apoio; o engenheiro responsável confere e assina (ART/RRT).** Os textos das normas ABNT são pagos e
+> não foram lidos: leia [docs/CONFERENCIA-NORMAS.md](docs/CONFERENCIA-NORMAS.md) antes de usar em projeto. Ele lista, item
+> por item, o que foi confirmado em fonte aberta, o que está escrito de memória e o que segue edição anterior (aço NBR 8800:2008
+> em vez da 2024; madeira com partes da NBR 7190:1997).
+
+## O que faz
+
+| Aba | Conteúdo |
+|---|---|
+| Planta / Diagramas | viga contínua de concreto armado: desenho com o mouse (apoios, cargas g/q), diagramas, flexão e cisalhamento (NBR 6118:2023), PDF |
+| Laje | laje maciça retangular por análise de placa (diferenças finitas), momentos, armaduras por metro, flecha, PDF |
+| Pilar | flexo-compressão oblíqua, esbeltez, 2ª ordem (pilar-padrão), armadura automática, diagrama de interação, PDF |
+| Pórtico | pórtico plano regular, combinações com vento, envoltórias, dimensionamento de vigas e pilares, PDF |
+| Aço | perfil I (NBR 8800): tração, compressão, flexão (FLA/FLM/FLT), cortante, flexo-compressão, flecha, PDF |
+| Madeira | peça retangular (NBR 7190): tração, compressão/flambagem, flexão, cisalhamento, flecha, PDF |
+| Alvenaria | parede de blocos (NBR 16868): compressão, flexo-compressão (armada, estádio III), cisalhamento, PDF |
+| 3D | cena dos módulos; IFC4 e DXF (importar/exportar); envio ao IngeTrazo pela ponte de IA |
+
+Projetos são gravados em `.ecalc` (JSON versionado; arquivos antigos continuam abrindo).
+
+## Executar
+
+```bash
+.venv\Scripts\python -m estrutcalc.ui.app
+```
+
+Executável: `dist\EstrutCALC\EstrutCALC.exe` (gerado por `build.ps1`, que também roda o autoteste do pacote).
+
+## Desenvolver
+
+```bash
+.venv\Scripts\python -m pytest
+```
+
+Estrutura: `analysis/` (solvers, sem normas), `materials/` e `design/` (normas; cada verificação devolve um `Check` com fórmula,
+valores e item da norma), `core/` (modelos e orquestração), `io/` (projeto, IFC, DXF), `bridge/` (IngeTrazo), `report/` (PDF), `ui/`.
+Planos e decisões: `docs/superpowers/` e `docs/ledger.md`.
+
+## Limites conhecidos
+
+Sem DWG nem leitura direta de SKP (o IngeTrazo abre SKP); sem fissuração (ELS-W) nem flecha com seção fissurada; sem efeitos globais de 2ª
+ordem (γz) no pórtico; edição livre de nós e barras do pórtico só pela API; sem catálogo de perfis laminados; madeira: só serrada
+retangular de dicotiledônea; alvenaria: sem grauteamento, abas e aberturas. Lista completa no `docs/ledger.md`.

@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout
 
 from estrutcalc.core.barra_aco import BarraAco
 from estrutcalc.core.calculo_aco import ResultadoAco
+from estrutcalc.core.desenho_utilizacao import desenhar_utilizacao
 from estrutcalc.materials.aco_estrutural import PREDEFINIDOS
 
 PERSONALIZADO = "Personalizado"
@@ -172,13 +173,5 @@ class PainelAco(QWidget):
         ax.set_aspect("equal")
         ax.set_title(f"Perfil I {d:g}×{bf:g}×{tf:g}×{tw:g} mm", fontsize=8)
         ax.set_xlabel("mm")
-        axu = fig.add_subplot(1, 2, 2)
-        nomes = list(r.utilizacao)
-        valores = [r.utilizacao[n] for n in nomes]
-        cores = ["#c0392b" if v > 1 else "#2e9e5b" for v in valores]
-        axu.barh(nomes, valores, color=cores)
-        axu.axvline(1.0, color="#333", lw=1.2, ls="--")
-        axu.set_xlim(0, max(1.2, max(valores, default=0) * 1.1))
-        axu.set_title("Aproveitamento (Sd/Rd)", fontsize=8)
-        axu.invert_yaxis()
+        desenhar_utilizacao(fig.add_subplot(1, 2, 2), r.utilizacao)
         self.canvas.draw_idle()
