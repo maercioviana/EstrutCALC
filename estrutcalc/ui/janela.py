@@ -13,10 +13,13 @@ from estrutcalc.core.calculo import (AVISO, COBRIMENTO_CM, ResultadoCalculo, cal
                                      projeto_padrao, viga_de_vaos)
 from estrutcalc.core.calculo_laje import ResultadoLajeCalc, calcular_laje
 from estrutcalc.core.laje import Laje
+from estrutcalc.core.calculo_pilar import ResultadoPilarCalc, calcular_pilar
+from estrutcalc.core.pilar import Pilar
 from estrutcalc.io.projeto import ErroProjeto, Projeto, abrir, salvar
 from estrutcalc.ui.diagramas import VistaDiagramas
 from estrutcalc.ui.icones import icone
 from estrutcalc.ui.painel_laje import PainelLaje
+from estrutcalc.ui.painel_pilar import PainelPilar
 from estrutcalc.ui.planta import FERRAMENTAS, VistaPlanta
 from estrutcalc.ui.resultados import html_erro, html_resultados
 from estrutcalc.ui.temas import COR_ICONE, aplicar_tema
@@ -52,6 +55,7 @@ class JanelaPrincipal(QMainWindow):
         self.projeto: Projeto = projeto_padrao()
         self.ultimo_resultado: ResultadoCalculo | None = None
         self.ultimo_resultado_laje: ResultadoLajeCalc | None = None
+        self.ultimo_resultado_pilar: ResultadoPilarCalc | None = None
         self.caminho_atual: str | None = None
         self.tema = "claro"
         self.pilha_desfazer = QUndoStack(self)
@@ -81,6 +85,9 @@ class JanelaPrincipal(QMainWindow):
         self.painel_laje = PainelLaje()
         self.painel_laje.calcular_pedido.connect(self.calcular_laje)
         self.abas.addTab(self.painel_laje, "Laje")
+        self.painel_pilar = PainelPilar()
+        self.painel_pilar.calcular_pedido.connect(self.calcular_pilar)
+        self.abas.addTab(self.painel_pilar, "Pilar")
         self.setCentralWidget(self.abas)
 
     def _criar_propriedades(self):
@@ -196,6 +203,7 @@ class JanelaPrincipal(QMainWindow):
         verif = A("Mostrar verificações", None, None, lambda: self.dock_resultados.show())
         pdf = A("Gerar memória de cálculo (PDF)…", "pdf", "Ctrl+P", self._dialogo_relatorio)
         pdf_laje = A("Memória de cálculo da laje (PDF)…", "pdf", None, self._dialogo_relatorio_laje)
+        pdf_pilar = A("Memória de cálculo do pilar (PDF)…", "pdf", None, self._dialogo_relatorio_pilar)
         claro = A("Tema claro", "tema", None, lambda: self.definir_tema("claro"))
         escuro = A("Tema escuro", "tema", None, lambda: self.definir_tema("escuro"))
         sobre = A("Sobre o EstrutCALC", None, None, self._sobre)
@@ -214,7 +222,7 @@ class JanelaPrincipal(QMainWindow):
         menu("Cargas", [T["pontual"], T["distribuida"]])
         menu("Calcular", [calc])
         menu("Resultados", [diag, plan, verif])
-        menu("Relatório", [pdf, pdf_laje])
+        menu("Relatório", [pdf, pdf_laje, pdf_pilar])
         menu("Ver", [claro, escuro])
         menu("Ajuda", [sobre])
         for nome, acoes in (("Arquivo", [novo, abrir_a, salvar_a]), ("Desenho", [T[n] for n in FERRAMENTAS]),
@@ -369,7 +377,36 @@ class JanelaPrincipal(QMainWindow):
         if c:
             self.gerar_relatorio_laje(c)
 
+    def calcular_pilar(self):
+        self.ultimo_resultado_pilar = None
+        try:
+            r = calcular_pilar(self.painel_pilar.ler())
+        except ValueError as e:
+            self.mostrar_erro(str(e))
+            return
+        self.ultimo_resultado_pilar = r
+        self.painel_pilar.desenhar(r)
+        self.painel_resultados.setHtml(html_resultados(r.checks_por_grupo))
+        self.statusBar().showMessage("Pilar dimensionado.", 4000)
+
+    def gerar_relatorio_pilar(self, caminho: str):
+        if self.ultimo_resultado_pilar is None:
+            self.calcular_pilar()
+        if self.ultimo_resultado_pilar is None:
+            return
+        from estrutcalc.report.memoria import gerar_memoria_pilar
+        gerar_memoria_pilar(self.ultimo_resultado_pilar, caminho)
+        self.statusBar().showMessage(f"Memória do pilar gerada em {caminho}", 6000)
+
+    def _dialogo_relatorio_pilar(self):
+        c, _ = QFileDialog.getSaveFileName(self, "Gerar memória de cálculo do pilar",
+                                           f"{self.painel_pilar.campo_nome.text()}.pdf", "PDF (*.pdf)")
+        if c:
+            self.gerar_relatorio_pilar(c)
+
     def calcular(self):
+        if self.abas.currentWidget() is self.painel_pilar:
+            return self.calcular_pilar()
         if self.abas.currentWidget() is self.painel_laje:
             return self.calcular_laje()
         self.ultimo_resultado = None
@@ -390,14 +427,16 @@ class JanelaPrincipal(QMainWindow):
         self.pilha_desfazer.clear()
         self.ultimo_resultado = None
         self.ultimo_resultado_laje = None
+        self.ultimo_resultado_pilar = None
         self.painel_laje.escrever(Laje())
+        self.painel_pilar.escrever(Pilar())
         self._aplicar(projeto_padrao())
 
     def salvar_projeto(self, caminho: str):
         if not self._confirmar_edicao():
             return
         try:
-            salvar(replace(self.projeto, laje=self.painel_laje.para_dict()), caminho)
+            salvar(replace(self.projeto, laje=self.painel_laje.para_dict(), pilar=self.painel_pilar.para_dict()), caminho)
         except ErroProjeto as e:
             self.mostrar_erro(str(e))
             return
@@ -414,10 +453,13 @@ class JanelaPrincipal(QMainWindow):
         self.pilha_desfazer.clear()
         self.ultimo_resultado = None
         self.ultimo_resultado_laje = None
-        laje, p = p.laje, replace(p, laje=None)
+        self.ultimo_resultado_pilar = None
+        laje, pilar, p = p.laje, p.pilar, replace(p, laje=None, pilar=None)
         self._aplicar(p)
         if laje:
             self.painel_laje.de_dict(laje)
+        if pilar:
+            self.painel_pilar.de_dict(pilar)
 
     def gerar_relatorio(self, caminho: str):
         if self.ultimo_resultado is None:

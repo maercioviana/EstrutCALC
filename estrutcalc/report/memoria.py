@@ -17,6 +17,7 @@ from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Tabl
 
 from estrutcalc.core.calculo import AVISO, ResultadoCalculo
 from estrutcalc.core.calculo_laje import ROTULO_BORDA, ResultadoLajeCalc
+from estrutcalc.core.calculo_pilar import ResultadoPilarCalc
 from estrutcalc.design.check import valor_formatado
 from estrutcalc.io.projeto import Projeto
 
@@ -180,3 +181,55 @@ def gerar_memoria_laje(calculo: ResultadoLajeCalc, caminho_pdf: str) -> None:
                 _p("4. Verificações e dimensionamento", est.h2),
                 *_blocos_checks(calculo.checks_por_grupo, est), Spacer(1, 10), _p(AVISO, est.aviso)]
     _salvar(historia, caminho_pdf, "Memória de cálculo de laje — EstrutCALC")
+
+
+def _figura_pilar(r: ResultadoPilarCalc) -> io.BytesIO:
+    from matplotlib.patches import Circle, Rectangle
+    fig = Figure(figsize=(7.2, 2.8), layout="constrained")
+    p = r.pilar
+    ax = fig.add_subplot(1, 3, 1)
+    ax.add_patch(Rectangle((-p.b * 50, -p.h * 50), p.b * 100, p.h * 100, fill=False, lw=1.5))
+    for bb in r.barras:
+        ax.add_patch(Circle((bb.x * 100, bb.y * 100), r.config[0] / 20, color="#c0392b"))
+    ax.set_xlim(-p.b * 60, p.b * 60)
+    ax.set_ylim(-p.h * 60, p.h * 60)
+    ax.set_aspect("equal")
+    ax.set_title(f"{len(r.barras)}φ{r.config[0]:g} (cm)", fontsize=8)
+    for k, d in enumerate(("h", "b"), 2):
+        axk = fig.add_subplot(1, 3, k)
+        N, M = r.curvas[d]
+        axk.plot(M / 1e3, N / 1e3, color="#2f6fc4")
+        axk.plot(r.md_tot[d] / 1e3, r.nd / 1e3, "o", color="#c0392b")
+        axk.set_xlabel("M (kN·m)", fontsize=8)
+        axk.set_title(f"Interação, plano de {d}", fontsize=8)
+        axk.set_ylim(bottom=0)
+        axk.grid(alpha=0.3)
+    return _png(fig)
+
+
+def gerar_memoria_pilar(calculo: ResultadoPilarCalc, caminho_pdf: str) -> None:
+    est = _estilos()
+    p = calculo.pilar
+    dados = [["Seção b × h (cm)", f"{p.b * 100:g} × {p.h * 100:g}"],
+             ["Comprimentos de flambagem le,h / le,b (m)", f"{p.le_h:g} / {p.le_b:g}"],
+             ["Força normal característica Nk (kN)", f"{p.nk / 1e3:g}"],
+             ["Momentos plano de h: MA / MB (kN·m)", f"{p.ma_h / 1e3:g} / {p.mb_h / 1e3:g}"],
+             ["Momentos plano de b: MA / MB (kN·m)", f"{p.ma_b / 1e3:g} / {p.mb_b / 1e3:g}"],
+             ["Concreto fck (MPa) / aço", f"{p.fck_MPa:g} / CA-50"], ["Classe de agressividade", p.classe]]
+    historia = [_p("EstrutCALC — Memória de cálculo de pilar", est.h1),
+                _p(f"Pilar: {p.nome} · Data: {date.today():%d/%m/%Y}", est.n), Spacer(1, 4), _p(AVISO, est.aviso),
+                _p("1. Dados de entrada", est.h2), _tabela(dados, est),
+                _p("2. Hipóteses e normas", est.h2),
+                _p("Pilar retangular de concreto armado conforme ABNT NBR 6118:2023 (C20 a C50), biapoiado, seção "
+                   "constante, armadura simétrica no perímetro. γf = 1,4. Esbeltez e momento mínimo conforme o item "
+                   "15.8; efeitos locais de 2ª ordem pelo pilar-padrão com curvatura aproximada (λ ≤ 90). Capacidade "
+                   "da seção por compatibilidade de deformações (diagrama parábola-retângulo, aço bilinear, "
+                   "domínios 2 a 5). Flexão oblíqua pela interação linear Md,h/MRd,h + Md,b/MRd,b ≤ 1 "
+                   "(simplificação conservadora). Efeitos globais, fluência e cisalhamento não são verificados.",
+                   est.n)]
+    if calculo.barras:
+        historia += [_p("3. Seção e diagramas de interação", est.h2),
+                     Image(_figura_pilar(calculo), width=16 * cm, height=6.2 * cm)]
+    historia += [_p("4. Verificações e dimensionamento", est.h2),
+                 *_blocos_checks(calculo.checks_por_grupo, est), Spacer(1, 10), _p(AVISO, est.aviso)]
+    _salvar(historia, caminho_pdf, "Memória de cálculo de pilar — EstrutCALC")

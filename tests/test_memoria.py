@@ -44,3 +44,23 @@ def test_memoria_da_laje_tem_dados_normas_e_armaduras(tmp_path):
     assert "laje maciça" in texto and "NBR 6118:2023" in texto
     assert "negativa" in texto and "Detalhamento" in texto and "φ" in texto
     assert "engenheiro responsável" in texto
+
+
+def test_memoria_do_pilar(tmp_path):
+    from estrutcalc.core.calculo_pilar import calcular_pilar
+    from estrutcalc.core.pilar import Pilar
+    from estrutcalc.report.memoria import gerar_memoria_pilar
+    f = tmp_path / "pilar.pdf"
+    gerar_memoria_pilar(calcular_pilar(Pilar()), str(f))
+    texto = _texto(str(f))
+    assert "pilar" in texto and "NBR 6118:2023" in texto
+    assert "Armadura adotada" in texto and "Estribos" in texto and "engenheiro responsável" in texto
+
+
+def test_memoria_do_pilar_com_lambda_acima_de_90_nao_quebra(tmp_path):
+    from estrutcalc.core.calculo_pilar import calcular_pilar
+    from estrutcalc.core.pilar import Pilar
+    from estrutcalc.report.memoria import gerar_memoria_pilar
+    f = tmp_path / "pilar.pdf"
+    gerar_memoria_pilar(calcular_pilar(Pilar(le_h=15.0)), str(f))
+    assert "90" in _texto(str(f))
