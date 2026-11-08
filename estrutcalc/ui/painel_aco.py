@@ -9,6 +9,8 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout
                                QPushButton, QSplitter, QVBoxLayout, QWidget)
 
 from estrutcalc.core.barra_aco import BarraAco
+from estrutcalc.core.selecao_perfil import sugerir_perfil
+from estrutcalc.materials.perfis_w import AVISO_CATALOGO, PERFIS, POR_NOME
 from estrutcalc.core.calculo_aco import ResultadoAco
 from estrutcalc.core.desenho_utilizacao import desenhar_utilizacao
 from estrutcalc.materials.aco_estrutural import PREDEFINIDOS
@@ -92,6 +94,18 @@ class PainelAco(QWidget):
         linha("Assistente: vão da viga", self.campo_vao, "m")
         linha("g característico", self.campo_g_viga, "kN/m")
         linha("q característico", self.campo_q_viga, "kN/m")
+        self.combo_catalogo = QComboBox()
+        self.combo_catalogo.addItem("(escolha um perfil W)")
+        self.combo_catalogo.addItems([p_.nome for p_ in PERFIS])
+        self.combo_catalogo.setToolTip(AVISO_CATALOGO)
+        self.combo_catalogo.currentTextChanged.connect(self._ao_escolher_catalogo)
+        linha("Catálogo de perfis W (de memória: confira)", self.combo_catalogo)
+        sugere = QPushButton("Sugerir o perfil W mais leve que atende")
+        sugere.clicked.connect(self.sugerir_perfil_leve)
+        f.addRow(sugere)
+        self.rotulo_catalogo = QLabel("")
+        self.rotulo_catalogo.setWordWrap(True)
+        f.addRow(self.rotulo_catalogo)
         assist = QPushButton("Preencher esforços de viga biapoiada")
         assist.clicked.connect(self.preencher_viga_biapoiada)
         f.addRow(assist)
@@ -113,6 +127,29 @@ class PainelAco(QWidget):
         if a is not None:
             self.campo_fy.setValue(a.fy / 1e6)
             self.campo_fu.setValue(a.fu / 1e6)
+
+    def _aplicar_perfil(self, p) -> None:
+        for campo, valor in ((self.campo_d, p.d), (self.campo_bf, p.bf), (self.campo_tf, p.tf), (self.campo_tw, p.tw)):
+            campo.setValue(valor)
+        self.campo_laminado.setChecked(True)
+
+    def _ao_escolher_catalogo(self, nome: str) -> None:
+        if nome in POR_NOME:
+            self._aplicar_perfil(POR_NOME[nome])
+            self.rotulo_catalogo.setText(f"{nome} aplicado. {AVISO_CATALOGO}")
+
+    def sugerir_perfil_leve(self) -> None:
+        try:
+            perfil, _ = sugerir_perfil(self.ler())
+        except ValueError as e:
+            self.rotulo_catalogo.setText(str(e))
+            return
+        self.combo_catalogo.blockSignals(True)
+        self.combo_catalogo.setCurrentText(perfil.nome)
+        self.combo_catalogo.blockSignals(False)
+        self._aplicar_perfil(perfil)
+        self.rotulo_catalogo.setText(f"Perfil mais leve que atende: {perfil.nome} ({perfil.massa:g} kg/m). {AVISO_CATALOGO}")
+        self.calcular_pedido.emit()
 
     def preencher_viga_biapoiada(self) -> None:
         L, g, q = self.campo_vao.value(), self.campo_g_viga.value(), self.campo_q_viga.value()

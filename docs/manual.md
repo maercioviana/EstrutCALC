@@ -20,6 +20,12 @@ e verifica solo, tombamento e deslizamento. Menu **Relatório**: memória de cá
 folha A3 com planta, cortes A-A e B-B, quadro de ferros e carimbo; o DXF está em mm de papel, na escala indicada no carimbo.
 Os valores de norma são de memória e vêm etiquetados: confira em `docs/CONFERENCIA-NORMAS.md`.
 
+## Pórtico por pavimento e catálogo de perfis W
+Na aba **Pórtico**, os campos "por pavimento" aceitam um valor para cada pavimento (do 1º ao último, separados por ';'): pé-direito, altura de vigas
+e de pilares, g e q das vigas e vento. Em branco vale o valor uniforme. Os vãos continuam iguais em todos os pavimentos e as barras são geradas em malha
+regular; a edição livre de nós e barras continua só pela API. Na aba **Aço** há um catálogo de perfis **W** (dimensões escritas de memória, conferir no
+catálogo do fabricante) e o botão **Sugerir o perfil W mais leve que atende**, que testa o catálogo por massa crescente com todas as verificações da aba.
+
 ## Serviço (ELS-W, flecha fissurada) e γz
 Viga, laje e reservatório trazem um grupo **Fissuração e flecha com seção fissurada**: tensão no aço no estádio II com g + 0,4·q, abertura de
 fissuras wk (limite 0,4/0,3/0,3/0,2 mm por classe de agressividade; no reservatório o limite é informado) e flecha total = flecha elástica × Ic/Ieq

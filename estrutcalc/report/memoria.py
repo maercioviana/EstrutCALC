@@ -291,7 +291,12 @@ def gerar_memoria_portico(calculo: ResultadoPortico, caminho_pdf: str) -> None:
              ["Vento por pavimento (kN)", f"{p.vento / 1e3:g}"], ["Base dos pilares", p.base],
              ["Peso próprio (25 kN/m³)", "incluído" if p.peso_proprio else "não incluído"],
              ["Concreto fck (MPa) / classe", f"{p.fck_MPa:g} / {p.classe}"]]
-    combos = "; ".join(n for n, _ in COMBINACOES_ELU if p.vento or "w" not in n)
+    for nome, rot, esc in (("pes_direitos", "Pés-direitos por pavimento (m)", 1.0), ("h_vigas", "Altura das vigas por pavimento (cm)", 0.01),
+                           ("h_pilares", "Altura dos pilares por pavimento (cm)", 0.01), ("g_vigas", "g por pavimento (kN/m)", 1e3),
+                           ("q_vigas", "q por pavimento (kN/m)", 1e3), ("ventos", "Vento por pavimento (kN)", 1e3)):
+        if getattr(p, nome):
+            dados.append([rot, "; ".join(f"{v / esc:g}" for v in getattr(p, nome))])
+    combos = "; ".join(n for n, _ in COMBINACOES_ELU if any(p.ventos) or p.vento or "w" not in n)
     historia = [_p("EstrutCALC — Memória de cálculo de pórtico plano", est.h1),
                 _p(f"Pórtico: {p.nome} · Data: {date.today():%d/%m/%Y}", est.n), Spacer(1, 4), _p(AVISO, est.aviso),
                 _p("1. Dados de entrada", est.h2), _tabela(dados, est),

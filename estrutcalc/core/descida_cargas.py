@@ -205,7 +205,6 @@ def descer_cargas(caixas: list, p: ParametrosCargas | None = None) -> ResultadoC
             secundarias.append(v)
         else:
             avisos.append(f"Viga {v.nome}: apoios insuficientes ({len(lista)}); as cargas dela não são transmitidas.")
-    por_nome = {v.nome: v for v in vigas}
     reac_col = {c.nome: [0.0, 0.0] for c in cols}
     out_vigas = []
 

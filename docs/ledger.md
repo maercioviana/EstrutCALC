@@ -118,4 +118,8 @@ Fase 4: Ruling: ELS-W pela armadura positiva adotada (viga: menor massa em até 
 Fase 4: Ruling: γz calculado com rigidez reduzida 0,8/0,4 e cargas verticais 1,4·(g + 0,5·q); majoração automática do vento por 0,95·γz entre 1,1 e 1,3, reprovação acima; as demais verificações do pórtico usam a rigidez bruta
 Fase 4: Ruling: reservatório mantém o limite de tensão no aço em serviço além do wk (informado, 0,2 mm); só a face interna vertical tem wk (as faixas horizontais com tração ficam só pelo limite de tensão)
 Fase 4: minor (deferred): ELS-W do momento negativo e das vigas do pórtico, flecha da laje por Ieq variável, γz com cargas de vento nos dois sentidos e em pórticos irregulares, efeitos locais de 2ª ordem acoplados ao γz nos pilares do pórtico
+Fase 5 (pórtico por pavimento e catálogo de perfis): complete
+Fase 5: Ruling: 'edição livre de nós e barras' do pórtico entregue como variação POR PAVIMENTO (pé-direito, seções, cargas, vento) sobre a malha regular, não como editor gráfico de geometria arbitrária — custo: pórticos irregulares (vãos diferentes por pavimento, barras inclinadas, balanços) continuam só pela API do solver
+Fase 5: Ruling: catálogo de perfis W escrito de memória (32 perfis); aviso na interface e na documentação; seleção pelo menor peso que atende a todas as verificações do módulo Aço, com os mesmos esforços e comprimentos
+Fase 5: minor (deferred): perfis U, L, tubulares e soldados padronizados (CS/CVS/VS), vãos por pavimento, editor gráfico de nós e barras, pórtico espacial, interface para importar o catálogo do fabricante
 

@@ -52,6 +52,11 @@ class PainelPortico(QWidget):
         self.combo_classe.setCurrentText(p.classe)
         self.campo_peso_proprio = QCheckBox("Incluir peso próprio (25 kN/m³)")
         self.campo_peso_proprio.setChecked(p.peso_proprio)
+        dica = "Opcional: um valor por pavimento, do 1º ao último, separados por ';'. Em branco = valor uniforme acima."
+        self.campos_pav = {nome: QLineEdit() for nome in ("pes_direitos", "h_vigas", "h_pilares", "g_vigas", "q_vigas", "ventos")}
+        for c_ in self.campos_pav.values():
+            c_.setToolTip(dica)
+            c_.setPlaceholderText("uniforme")
         self.combo_vista = QComboBox()
         self.combo_vista.addItems(VISTAS_FIXAS)
         self.combo_vista.currentIndexChanged.connect(lambda _=0: self._redesenhar())
@@ -83,6 +88,10 @@ class PainelPortico(QWidget):
         linha("fck", self.campo_fck, "MPa")
         linha("Agressividade", self.combo_classe, "classe")
         f.addRow(self.campo_peso_proprio)
+        for nome, rot, un in (("pes_direitos", "Pés-direitos por pavimento", "m"), ("h_vigas", "Altura das vigas por pavimento", "cm"),
+                              ("h_pilares", "Altura dos pilares por pavimento", "cm"), ("g_vigas", "g das vigas por pavimento", "kN/m"),
+                              ("q_vigas", "q das vigas por pavimento", "kN/m"), ("ventos", "Vento por pavimento", "kN")):
+            linha(rot, self.campos_pav[nome], un)
         linha("Visualizar", self.combo_vista)
         botao = QPushButton("Calcular pórtico")
         botao.clicked.connect(self.calcular_pedido.emit)
@@ -104,13 +113,26 @@ class PainelPortico(QWidget):
                 vaos.append(float(t))
             except ValueError:
                 raise ValueError(f'O vão "{t}" não é um número válido.') from None
+        escala = dict(pes_direitos=1.0, h_vigas=0.01, h_pilares=0.01, g_vigas=1e3, q_vigas=1e3, ventos=1e3)
+        listas = {}
+        for nome, campo in self.campos_pav.items():
+            vals = []
+            for tx in [x for x in re.split(r"[;\s]+", campo.text().strip().replace(",", ".")) if x]:
+                try:
+                    vals.append(float(tx) * escala[nome])
+                except ValueError:
+                    raise ValueError(f'O valor "{tx}" ({nome}) não é um número válido.') from None
+            listas[nome] = vals
         return Portico(self.campo_nome.text() or "Pórtico", vaos, self.campo_npav.value(), self.campo_pe.value(),
                        self.campo_bv.value() / 100, self.campo_hv.value() / 100, self.campo_bp.value() / 100,
                        self.campo_hp.value() / 100, self.campo_g.value() * 1e3, self.campo_q.value() * 1e3,
                        self.campo_vento.value() * 1e3, self.combo_base.currentText(), self.campo_fck.value(),
-                       self.combo_classe.currentText(), self.campo_peso_proprio.isChecked())
+                       self.combo_classe.currentText(), self.campo_peso_proprio.isChecked(), **listas)
 
     def escrever(self, p: Portico) -> None:
+        escala = dict(pes_direitos=1.0, h_vigas=0.01, h_pilares=0.01, g_vigas=1e3, q_vigas=1e3, ventos=1e3)
+        for nome, campo in self.campos_pav.items():
+            campo.setText("; ".join(f"{v / escala[nome]:g}" for v in getattr(p, nome)))
         self.campo_nome.setText(p.nome)
         self.campo_vaos.setText("; ".join(f"{v:g}" for v in p.vaos))
         self.campo_npav.setValue(p.n_pavimentos)

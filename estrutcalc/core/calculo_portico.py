@@ -7,7 +7,7 @@ from estrutcalc.analysis.portico2d import CargaNo, Portico2D, combinar, resolver
 from estrutcalc.core.calculo import d_estimado
 from estrutcalc.core.calculo_pilar import calcular_pilar
 from estrutcalc.core.pilar import Pilar
-from estrutcalc.core.portico import ModeloPortico, Portico, montar_modelo
+from estrutcalc.core.portico import ModeloPortico, Portico, cotas_pavimentos, montar_modelo, ventos_pavimentos
 from estrutcalc.design.check import Check
 from estrutcalc.design.cisalhamento import dimensionar_cisalhamento
 from estrutcalc.design.flexao import dimensionar_flexao
@@ -71,8 +71,10 @@ def _escolher_combos_pilar(combos: dict, ib: int) -> tuple:
 def calcular_gamma_z(p: Portico, modelo: ModeloPortico) -> dict | None:
     """γz = 1/(1 − ΔM/M1): rigidez reduzida (0,8 nos pilares, 0,4 nas vigas), vento de cálculo (1,4·w) e cargas verticais
     de cálculo 1,4·(g + 0,5·q) por pavimento. Devolve None sem vento."""
-    if not p.vento:
+    vts = ventos_pavimentos(p)
+    if not any(vts):
         return None
+    cotas = cotas_pavimentos(p)
     w = modelo.casos["w"]
     barras = [replace(b, ei=b.ei * (RIGIDEZ_PILAR if t == "pilar" else RIGIDEZ_VIGA)) for b, t in zip(w.barras, modelo.tipos)]
     red = Portico2D(w.nos, barras, w.apoios, [CargaNo(c.no, fx=GAMMA * c.fx) for c in w.cargas_nos], [])
@@ -84,9 +86,9 @@ def calcular_gamma_z(p: Portico, modelo: ModeloPortico) -> dict | None:
             b = w.barras[cb.barra]
             ni, nj = w.nos[b.i], w.nos[b.j]
             comp = ((nj.x - ni.x) ** 2 + (nj.y - ni.y) ** 2) ** 0.5
-            piso = round(max(ni.y, nj.y) / p.pe_direito)
+            piso = min(range(len(cotas)), key=lambda i: abs(cotas[i] - max(ni.y, nj.y)))
             pv[piso] += GAMMA * fator * cb.qv * comp
-    m1 = sum(GAMMA * p.vento * f * p.pe_direito for f in range(1, npav + 1))
+    m1 = sum(GAMMA * vts[f - 1] * cotas[f] for f in range(1, npav + 1))
     desl = [float(u[f * (nv + 1)][0]) for f in range(npav + 1)]
     dm = sum(pv[f] * abs(desl[f]) for f in range(1, npav + 1))
     if m1 <= 0 or dm >= m1:
@@ -101,7 +103,7 @@ def calcular_portico(p: Portico) -> ResultadoPortico:
     gz = calcular_gamma_z(p, modelo)
     amp = 0.95 * gz["gamma_z"] if gz and GZ_FIXO < gz["gamma_z"] <= GZ_MAX else 1.0       # majoração do vento (NBR 6118:2023 15.7.2)
     combos = {nome: combinar([(f * (amp if c == "w" else 1.0), por_caso[c]) for c, f in fatores.items() if c in por_caso])
-              for nome, fatores in COMBINACOES_ELU if p.vento or all(c != "w" for c in fatores)}
+              for nome, fatores in COMBINACOES_ELU if any(ventos_pavimentos(p)) or all(c != "w" for c in fatores)}
     ibs_v, ibs_p = _por_tipo(modelo, "viga"), _por_tipo(modelo, "pilar")
     avisos = ["Análise linear com rigidez bruta (Ecs·I); a rigidez reduzida só é usada no cálculo de γz."]
     if gz is not None and gz["gamma_z"] > GZ_MAX:
@@ -187,8 +189,8 @@ def calcular_portico(p: Portico) -> ResultadoPortico:
         else:
             resumo_p.append(dict(nome=modelo.nomes[ib], combo="—", nd=0.0, config=None, as_adotada=float("nan"),
                                  ok=False, resultado=None))
-    H = p.n_pavimentos * p.pe_direito
-    top = [i for i, n in enumerate(modelo.casos["g"].nos) if n.y == H]
+    H = cotas_pavimentos(p)[-1]
+    top = [i for i, n in enumerate(modelo.casos["g"].nos) if abs(n.y - H) < 1e-9]
     if gz is not None:
         g_z = gz["gamma_z"]
         classe = ("nós fixos: sem majoração" if g_z <= GZ_FIXO else
@@ -197,7 +199,7 @@ def calcular_portico(p: Portico) -> ResultadoPortico:
             f"γz = {g_z:.3f}: {classe}", "γz = 1/(1 − ΔM/M1); ΔM = ΣP·δ (rigidez reduzida: 0,8 pilares, 0,4 vigas)",
             {"M1 [kN·m]": gz["m1"] / 1e3, "ΔM [kN·m]": gz["dm"] / 1e3}, g_z, "", "NBR 6118:2023 15.5.3 (de memória; conferir)", g_z <= GZ_MAX,
             "" if g_z <= GZ_MAX else "Estrutura muito deslocável (γz > 1,3).")]
-    desloc = float(max(abs(por_caso["w"].u[i][0]) for i in top)) if p.vento else 0.0
+    desloc = float(max(abs(por_caso["w"].u[i][0]) for i in top)) if any(ventos_pavimentos(p)) else 0.0
     grupos["Deslocamento lateral (informativo)"] = [Check(
         "Deslocamento do topo pelo vento característico", f"limite H/{LIMITE_DESLOCAMENTO}",
         {"H [m]": H, "limite [mm]": H / LIMITE_DESLOCAMENTO * 1000}, desloc, "m", "NBR 6118:2023 13.3",

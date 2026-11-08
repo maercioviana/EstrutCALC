@@ -96,6 +96,11 @@ informado; viga com M = γf·N1·e e V = γf·N1; sapata de divisa tratada como 
 molas de Winkler, bordas livres, faixa com a largura do vão transversal; validada contra a solução de Hetenyi), punção de borda e canto com perímetro
 reduzido e sem alívio da pressão; momentos de transferência pilar-radier não considerados.
 
+## Catálogo de perfis W — **M** (de memória, sem fonte)
+
+`materials/perfis_w.py`: d, bf, tw, tf e massa de 32 perfis W (série Gerdau/ASTM A6) escritos de memória; **confira cada perfil no catálogo do fabricante**.
+O teste só verifica a coerência (massa geométrica entre 85 % e 100 % da tabela, por desprezar os raios de concordância), não os valores reais.
+
 ## Serviço (ELS) e γz — tudo **M** (de memória)
 
 `design/servico.py`: estádio II (b·x²/2 = αe·As·(d − x), αe = Es/Ecs), σs = αe·M·(d − x)/I_II; wk = mín[(φ/12,5η1)(σs/Es)(3σs/fctm); (φ/12,5η1)(σs/Es)(4/ρri + 45)],
