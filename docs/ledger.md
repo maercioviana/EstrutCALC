@@ -56,3 +56,10 @@ Fase 7: Ruling: fvk0 e limite de fvk são digitados pelo usuário (valores padr�
 Fase 7: Ruling: parede não armada por tensões (sem tração e σmax ≤ fd); armada por estádio III com armadura concentrada em d
 Final: minor (deferred): grauteamento, abas (flanges), paredes com aberturas, verificação de flexão fora do plano, paredes de alvenaria armada com armadura distribuída, taxas mínimas/máximas de armadura, tração na flexão (ftk), compressão localizada/apoio
 Final: minor (deferred): refatorar o gráfico de aproveitamento do aço para usar core/desenho_utilizacao.py
+Fase 8 (3D, IFC e DXF): complete (pytest 339 passed, 1 xpassed; build ok com autoteste do pacote; captura docs/captura-3d.png)
+Fase 8: Ruling: visualização 3D com matplotlib (mplot3d) em vez de PyVista/VTK previsto no spec — evita ~150 MB e dependência de OpenGL; custo: menos interativa e sem iluminação/seleção de elementos
+Fase 8: Ruling: bug real achado por teste independente: IFC saía em milímetros (assign_unit padrão) enquanto as coordenadas eram metros; o teste de ida e volta não via (as duas pontas erravam igual) — corrigido com unidade METROS e testes com o motor ifcopenshell.geom e calculate_unit_scale
+Fase 8: Ruling: IFC importa só sólidos extrudados de IfcRectangleProfileDef e IfcIShapeProfileDef (demais viram aviso); DXF importa eixos (LINE/LWPOLYLINE) como elementos lineares com seção padrão — custo: não lê malhas IFC/DXF arbitrárias
+Fase 8: Ruling: a cena 3D não é gravada no .ecalc (é derivada dos módulos ou importada) — custo: reimportar ao reabrir
+Fase 8: Ruling: executável passou de ~180 MB para 340 MB (ifcopenshell) — build.ps1 agora roda o --autoteste do pacote (cálculo + IFC + DXF) e falha se der erro
+Final: minor (deferred): SKP (via IngeTrazo), DWG, perfil I extrudado só em eixo reto, aberturas/armaduras no IFC, propriedades (psets) e materiais IFC, importar IFC/DXF como modelo de análise, seleção/ocultação de elementos na vista 3D
