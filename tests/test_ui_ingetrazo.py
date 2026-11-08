@@ -99,8 +99,8 @@ def test_erro_do_python_do_ingetrazo_e_mostrado(janela, tmp_path):
 
 
 def test_ler_modelo_vira_cena_sem_os_grupos_do_proprio_estrutcalc(janela, tmp_path):
-    grupos = [["Pilar A", [[0, 0, 0], [0.3, 0, 0], [0.3, 0.3, 3.0]]],
-              ["EstrutCALC - P1-1", [[0, 0, 0], [1, 1, 1]]]]
+    grupos = [["Pilar A", "", [[0, 0, 0], [0.3, 0, 0], [0.3, 0.3, 3.0]]],
+              ["EstrutCALC - P1-1", "", [[0, 0, 0], [1, 1, 1]]]]
     s = servidor_com(tmp_path, grupos_do_modelo=grupos)
     try:
         janela.cliente_ingetrazo = ClienteIngeTrazo(porta=s.porta)

@@ -197,9 +197,9 @@ def test_codigo_para_cena_vazia_e_invalida():
 def test_ler_modelo_e_interpretar_resposta():
     codigo = codigo_para_ler_modelo()
     compile(codigo, "<ler>", "exec")
-    saida = "lixo\nECALC_JSON=" + json.dumps([["Viga A", [[0, 0, 0], [2, 0, 0], [2, 1, 3]]], ["vazio", []]]) + "\n"
+    saida = "lixo\nECALC_JSON=" + json.dumps([["Viga A", "Vigas", [[0, 0, 0], [2, 0, 0], [2, 1, 3]]], ["vazio", "", []]]) + "\n"
     grupos = grupos_de_resultado({"stdout": saida, "stderr": "", "error": None, "changed": False})
-    assert len(grupos) == 1 and grupos[0].nome == "Viga A"
+    assert len(grupos) == 1 and grupos[0].nome == "Viga A" and grupos[0].layer == "Vigas"
     assert grupos[0].min == (0, 0, 0) and grupos[0].max == (2, 1, 3)
     with pytest.raises(ErroIngeTrazo):
         grupos_de_resultado({"stdout": "", "stderr": "Traceback...", "error": "boom", "changed": False})

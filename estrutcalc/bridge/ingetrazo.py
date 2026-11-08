@@ -119,6 +119,7 @@ def codigo_para_cena(cena: list, prefixo: str = PREFIXO) -> str:
 @dataclass
 class GrupoIngeTrazo:
     nome: str
+    layer: str
     min: tuple
     max: tuple
     n_vertices: int
@@ -133,7 +134,8 @@ def codigo_para_ler_modelo() -> str:
         "        _vs = [[v.position.x(), v.position.y(), v.position.z()] for v in _g.mesh.vertices]\n"
         "    except Exception:\n"
         "        _vs = []\n"
-        "    _dados.append([str(getattr(_g, 'name', '')), _vs])\n"
+        "    _l = getattr(_g, 'layer', '')\n"
+        "    _dados.append([str(getattr(_g, 'name', '')), str(getattr(_l, 'name', _l) or ''), _vs])\n"
         "print('ECALC_JSON=' + json.dumps(_dados))\n")
 
 
@@ -148,10 +150,10 @@ def grupos_de_resultado(resultado) -> list:
             except ValueError as e:
                 raise ErroIngeTrazo("Resposta do IngeTrazo ilegível.") from e
             grupos = []
-            for nome, vs in brutos:
+            for nome, layer, vs in brutos:
                 if vs:
                     a = np.array(vs, float)
-                    grupos.append(GrupoIngeTrazo(nome, tuple(a.min(axis=0)), tuple(a.max(axis=0)), len(vs)))
+                    grupos.append(GrupoIngeTrazo(nome, layer, tuple(a.min(axis=0)), tuple(a.max(axis=0)), len(vs)))
             return grupos
     raise ErroIngeTrazo("O IngeTrazo não devolveu o modelo (saída sem dados).")
 
