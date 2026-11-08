@@ -86,3 +86,15 @@ def test_memoria_da_barra_de_aco(tmp_path):
     texto = _texto(str(f))
     assert "barra de aço" in texto and "NBR 8800" in texto and "2024" in texto
     assert "Cortante resistente" in texto and "engenheiro responsável" in texto
+
+
+def test_memoria_da_madeira_traz_o_aviso_de_edicoes(tmp_path):
+    from estrutcalc.core.barra_madeira import BarraMadeira
+    from estrutcalc.core.calculo_madeira import calcular_barra_madeira
+    from estrutcalc.report.memoria import gerar_memoria_madeira
+    f = tmp_path / "madeira.pdf"
+    gerar_memoria_madeira(calcular_barra_madeira(BarraMadeira()), str(f))
+    texto = " ".join(_texto(str(f)).split())   # a quebra de linha do título pode separar as palavras
+    assert "peça de madeira" in texto and "7190-1:2022" in texto and "cancelada" in texto
+    assert "Cisalhamento" in texto or "cisalhamento" in texto
+    assert "engenheiro responsável" in texto

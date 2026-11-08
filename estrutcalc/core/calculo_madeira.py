@@ -5,7 +5,7 @@ from estrutcalc.core.barra_madeira import BarraMadeira
 from estrutcalc.core.units import MPa
 from estrutcalc.design import madeira_nbr7190 as m
 from estrutcalc.design.check import Check
-from estrutcalc.materials.madeira import ClasseMadeira, kmod
+from estrutcalc.materials.madeira import KMOD1, KMOD2, ClasseMadeira, kmod
 
 
 @dataclass
@@ -34,7 +34,7 @@ def calcular_barra_madeira(b: BarraMadeira) -> ResultadoMadeira:
     res = ResultadoMadeira(b, s, km, f)
     g, util = res.checks_por_grupo, res.utilizacao
     g["Material"] = [
-        Check("Coeficiente kmod", "kmod = kmod,1·kmod,2 (sem kmod,3)", {"carregamento": 0.0, "umidade": 0.0}, km, "",
+        Check("Coeficiente kmod", "kmod = kmod,1·kmod,2 (sem kmod,3)", {"kmod,1": KMOD1[b.carregamento], "kmod,2": KMOD2[b.umidade]}, km, "",
               f"{m.ED_2022} (kmod,1 e kmod,2 exceto longa duração: {m.ED_1997})"),
         Check("Resistências de cálculo", "fd = kmod·fk/γw",
               {"fc0d [MPa]": f["fc0d"] / 1e6, "ft0d [MPa]": f["ft0d"] / 1e6, "fv0d [MPa]": f["fv0d"] / 1e6,

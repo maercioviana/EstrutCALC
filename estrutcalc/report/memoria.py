@@ -18,6 +18,8 @@ from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Tabl
 from estrutcalc.core.calculo import AVISO, ResultadoCalculo
 from estrutcalc.core.calculo_laje import ROTULO_BORDA, ResultadoLajeCalc
 from estrutcalc.core.calculo_aco import ResultadoAco
+from estrutcalc.core.calculo_madeira import ResultadoMadeira
+from estrutcalc.core.desenho_utilizacao import desenhar_utilizacao
 from estrutcalc.core.calculo_pilar import ResultadoPilarCalc
 from estrutcalc.core.calculo_portico import COMBINACOES_ELU, ResultadoPortico
 from estrutcalc.core.desenho_portico import desenhar_geometria, desenhar_momentos
@@ -338,3 +340,45 @@ def gerar_memoria_aco(calculo: ResultadoAco, caminho_pdf: str) -> None:
                 _p(veredito, est.n), _p("4. Verificações", est.h2), *_blocos_checks(calculo.checks_por_grupo, est),
                 Spacer(1, 10), _p(AVISO, est.aviso)]
     _salvar(historia, caminho_pdf, "Memória de cálculo de barra de aço — EstrutCALC")
+
+
+def _figura_madeira(r: ResultadoMadeira) -> io.BytesIO:
+    from matplotlib.patches import Rectangle
+    fig = Figure(figsize=(7.2, 3.0), layout="constrained")
+    ax = fig.add_subplot(1, 2, 1)
+    b, h = r.secao.b * 100, r.secao.h * 100
+    ax.add_patch(Rectangle((-b / 2, -h / 2), b, h, facecolor="#d9b382", edgecolor="#8a5a2b"))
+    ax.set_xlim(-max(b, h) * 0.7, max(b, h) * 0.7)
+    ax.set_ylim(-max(b, h) * 0.7, max(b, h) * 0.7)
+    ax.set_aspect("equal")
+    ax.set_title(f"Seção {b:g}×{h:g} cm (kmod = {r.kmod:.2f})", fontsize=8)
+    desenhar_utilizacao(fig.add_subplot(1, 2, 2), r.utilizacao)
+    return _png(fig)
+
+
+def gerar_memoria_madeira(calculo: ResultadoMadeira, caminho_pdf: str) -> None:
+    est = _estilos()
+    b = calculo.barra
+    dados = [["Seção b × h (cm)", f"{b.b * 100:g} × {b.h * 100:g}"],
+             ["Classe e propriedades", f"{b.classe_nome}: fc0,k = {b.fc0k_MPa:g}, ft0,k = {b.ft0k_MPa:g}, "
+                                       f"fv0,k = {b.fv0k_MPa:g}, Ec0,m = {b.ec0m_MPa:g} MPa"],
+             ["Carregamento / umidade / kmod", f"{b.carregamento} / classe {b.umidade} / {calculo.kmod:.2f}"],
+             ["Esforços Nd / Mx / My / Vd (kN, kN·m, kN)",
+              f"{b.nd / 1e3:g} / {b.mx / 1e3:g} / {b.my / 1e3:g} / {b.vd / 1e3:g}"],
+             ["Comprimentos de flambagem L0x / L0y (m)", f"{b.l0x:g} / {b.l0y:g}"]]
+    veredito = "ATENDE a todas as verificações." if calculo.ok else "NÃO ATENDE: ver verificações marcadas."
+    historia = [_p("EstrutCALC — Memória de cálculo de peça de madeira", est.h1),
+                _p(f"Peça: {b.nome} · Data: {date.today():%d/%m/%Y}", est.n), Spacer(1, 4), _p(AVISO, est.aviso),
+                _p("1. Dados de entrada", est.h2), _tabela(dados, est),
+                _p("2. Hipóteses e normas — ATENÇÃO", est.h2),
+                _p("Cada verificação indica a edição de origem. Da ABNT NBR 7190-1:2022 foram confirmados: "
+                   "kmod = kmod,1·kmod,2 (sem kmod,3; 0,70 para longa duração e umidade classe 1), kM = 0,7, "
+                   "γg = 1,4, γq = 1,5 para sobrecarga, ψ2 = 0,3 e fmd = fc0d. Os demais valores (γw, kmod,1 e kmod,2 "
+                   "restantes, classes de resistência, estabilidade de peças medianamente esbeltas, cisalhamento e "
+                   "limite de flecha) seguem a ABNT NBR 7190:1997, que está cancelada, e devem ser conferidos contra "
+                   "a 7190-1:2022, que mudou as equações de estabilidade. Peças com λ > 80 não são verificadas.",
+                   est.n),
+                _p("3. Aproveitamento", est.h2), Image(_figura_madeira(calculo), width=16 * cm, height=6.7 * cm),
+                _p(veredito, est.n), _p("4. Verificações", est.h2), *_blocos_checks(calculo.checks_por_grupo, est),
+                Spacer(1, 10), _p(AVISO, est.aviso)]
+    _salvar(historia, caminho_pdf, "Memória de cálculo de peça de madeira — EstrutCALC")
