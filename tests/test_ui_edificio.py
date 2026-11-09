@@ -23,7 +23,7 @@ def _menu(j, nome):
 
 def test_aba_e_menu(janela):
     abas = [janela.abas.tabText(i) for i in range(janela.abas.count())]
-    assert "Edifício" in abas and len(_menu(janela, "Edifício").actions()) == 3
+    assert "Edifício" in abas and len(_menu(janela, "Edifício").actions()) == 6
 
 
 def test_calcula_e_mostra_resultados(janela):

@@ -20,6 +20,18 @@ e verifica solo, tombamento e deslizamento. Menu **Relatório**: memória de cá
 folha A3 com planta, cortes A-A e B-B, quadro de ferros e carimbo; o DXF está em mm de papel, na escala indicada no carimbo.
 Os valores de norma são de memória e vêm etiquetados: confira em `docs/CONFERENCIA-NORMAS.md`.
 
+## Desenho e edição estilo CAD
+**Aba Desenho 2D:** prancha livre. Botões e linha de comando (L, PL, REC, C, A, T, DIM; M, CO, RO, ESC, MI, O, TR, EX, AR, X, J, F, E, U) com os mesmos prompts do AutoCAD: clique ou digite
+pontos como `x,y`, `@dx,dy`, `@distância<ângulo` ou só a distância na direção do cursor; Enter ou botão direito conclui e repete o último comando; Esc cancela. **Seleção:** clique (de novo desmarca) ou janela;
+arrastar da esquerda para a direita seleciona o que está dentro, da direita para a esquerda também o que cruza; pode-se selecionar antes do comando. **Captura de pontos** (F3): extremidade, ponto médio, centro,
+quadrante, interseção, perpendicular, mais próximo e grade; **ortogonal** (F8); roda do mouse dá zoom e o botão do meio faz pan. **Camadas** com cor, visibilidade e trava (objetos em camada travada não são editados).
+Arquivos: abrir e salvar **DXF** (linhas, polilinhas, círculos, arcos, textos; blocos são expandidos; cotas saem como linhas e texto) e exportar PNG/PDF/SVG; o desenho é gravado no `.ecalc`.
+**Planta do edifício:** a aba Planta ganhou os comandos MOVER, COPIAR, GIRAR 90°, ESPELHAR, MATRIZ, ESTICAR e APAGAR (botões ou linha de comando, janela de seleção, captura nos centros e cantos dos pilares, pontos médios das vigas e
+cantos das lajes, ortogonal, desfazer/refazer que inclui também os cliques das ferramentas, o gerador e as tabelas). Mover uma viga move seus dois pilares; copiar reaproveita pilares que caem sobre pilares existentes (copie uma baia
+inteira ao lado e ela se liga à anterior); esticar move só os pilares da janela, as vigas ligadas acompanham e as lajes cujos cantos coincidem com eles também; toda edição que deixe uma viga fora de x ou y é recusada e desfeita.
+**Ponte:** menu Edifício → enviar a planta ao Desenho 2D (camadas PILARES, VIGAS, LAJES, TEXTOS), converter o Desenho 2D em pavimento (retângulos na camada PILARES, linhas nas VIGAS, retângulos nas LAJES) e exportar a planta em DXF.
+Limites: aparar e estender só em linhas; canto só com raio 0; sem hachura, blocos, estilos de linha e cotas associativas; no pavimento só rotações de 90°.
+
 ## Edifício: pavimento, perspectiva isométrica, soma de cargas e fundações
 Aba **Edifício**. Monte o pavimento tipo de duas formas, que se misturam: (1) **Gerar grade** com os vãos em x e em y (listas separadas por ';'), as seções padrão e,
 se quiser, alvenaria nas vigas do perímetro; (2) **desenhar na planta**: ferramentas Pilar (clique; encaixa em 5 cm ou no alinhamento de outro pilar), Viga (clique

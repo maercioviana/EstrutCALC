@@ -129,4 +129,10 @@ Fase 6: Ruling: regras de escolha da fundação (50 % de cobertura → radier; f
 Fase 6: Ruling: calcular_sapata automática passou a crescer 5 cm por vez até a ancoragem caber (antes reprovava sapatas pequenas)
 Fase 6: Ruling: o cálculo roda na thread da interface (cursor de espera): edifícios grandes levam alguns segundos por pavimento
 Fase 6: minor (deferred): pavimentos diferentes entre si, vigas inclinadas, lajes não retangulares, ligação viga-pilar com momento, vento e γz do edifício, cálculo em segundo plano com barra de progresso, estaqueamento em grupo, pranchas de planta de formas do pavimento
+Fase 7 (ferramentas estilo CAD): complete — motor CAD (estrutcalc/cad), interpretador de comandos, aba Desenho 2D, ferramentas na planta do edifício, DXF e ponte desenho-pavimento
+Fase 7: Ruling: motor CAD independente da interface (geom, modelo, comandos, dxf_io, ponte) com comandos escritos como geradores, para testar sem Qt; a tela (matplotlib no Qt) só encaminha cliques, janela, zoom e elástico
+Fase 7: Ruling: cotas saem no DXF como linhas e texto (sem entidade DIMENSION) e voltam como linhas e texto; aparar/estender só em linhas; canto só com raio 0; sem hachura, blocos, tipos de linha, espessuras e cotas associativas
+Fase 7: Ruling: no pavimento do edifício os comandos CAD são ortogonais por construção (rotação em múltiplos de 90°, espelho vertical ou horizontal, viga sempre entre pilares alinhados) e atômicos (se o resultado for inválido, volta ao estado anterior)
+Fase 7: Ruling: mover/copiar/girar/espelhar uma viga atua nos seus dois pilares; copiar reaproveita pilares existentes no destino e ignora vigas e lajes duplicadas
+Fase 7: minor (deferred): hachuras, blocos e símbolos, tipos de linha e espessura, cotas alinhadas/angulares/de raio e associativas, aparar/estender para polilinhas e arcos, filete com raio, desfazer por comando agrupado, seleção por polígono, importar IFC/DWG, impressão em escala (layout) a partir do Desenho 2D
 

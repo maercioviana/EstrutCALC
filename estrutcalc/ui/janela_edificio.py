@@ -100,7 +100,7 @@ class EdificioMixin:
     def acoes_edificio(self, A) -> list:
         return [A("Calcular edifício", None, None, self.calcular_edificio_ui),
                 A("Memória do edifício (PDF)…", "pdf", None, self._dialogo_memoria_edificio),
-                A("Exportar perspectiva isométrica (PNG/PDF/SVG)…", None, None, self._dialogo_isometrica)]
+                A("Exportar perspectiva isométrica (PNG/PDF/SVG)…", None, None, self._dialogo_isometrica), *self.acoes_ponte(A)]
 
     def edificio_para_dict(self) -> dict:
         return self.painel_edificio.para_dict()

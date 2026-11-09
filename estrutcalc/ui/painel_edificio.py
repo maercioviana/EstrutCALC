@@ -4,12 +4,17 @@ import re
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QPushButton, QScrollArea,
                                QSpinBox, QSplitter, QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget)
 
+from estrutcalc.cad import geom as g
+from estrutcalc.cad.comandos import Selecao
+from estrutcalc.cad.comandos_edificio import SessaoEdificio
 from estrutcalc.core import pavimento as pv
+from estrutcalc.core import pavimento_cad as pc
 from estrutcalc.core.desenho_pavimento import desenhar_fundacoes, desenhar_isometrica, desenhar_planta
 from estrutcalc.design.fundacoes2 import TIPOS_ESTACA
+from estrutcalc.ui.cad_canvas import CanvasCAD
 
 FERRAMENTAS = ("Selecionar", "Pilar", "Viga", "Laje", "Apagar")
 PASSO = 0.05
@@ -33,6 +38,107 @@ def _numeros(texto: str, rotulo: str) -> list:
         except ValueError:
             raise ValueError(f'O {rotulo} "{t}" não é um número válido.') from None
     return saida
+
+
+CMDS_CAD = (("Mover", "MOVER"), ("Copiar", "COPIAR"), ("Girar 90°", "ROTACIONAR"), ("Espelhar", "ESPELHAR"), ("Matriz", "MATRIZ"),
+            ("Esticar", "ESTICAR"), ("Apagar", "APAGAR"))
+
+
+class ControladorEdificio:
+    """Liga a tela CAD ao pavimento: cliques das ferramentas, comandos de edição, captura de pontos e seleção por janela."""
+
+    def __init__(self, painel):
+        self.p = painel
+        self.ultimo_comando = ""
+
+    def desenhar(self, ax):
+        p = self.p
+        destaques = {n: "#8ec1f5" for n in p.selecao_multipla}
+        desenhar_planta(ax, p.ed, p.selecao, destaques)
+        ax.set_title(f"{p.ed.nome}: pavimento tipo ({len(p.ed.pilares)} pilares, {len(p.ed.vigas)} vigas, {len(p.ed.lajes)} lajes)", fontsize=8)
+
+    def limites(self):
+        ed = self.p.ed
+        if not ed.pilares and not ed.lajes:
+            return (-1.0, -1.0, 12.0, 9.0)
+        xs = [q.x for q in ed.pilares] + [lj.x0 for lj in ed.lajes] + [lj.x1 for lj in ed.lajes]
+        ys = [q.y for q in ed.pilares] + [lj.y0 for lj in ed.lajes] + [lj.y1 for lj in ed.lajes]
+        return (min(xs) - 0.5, min(ys) - 0.5, max(xs) + 0.5, max(ys) + 0.5)
+
+    def base_atual(self):
+        s = self.p.sessao
+        return s.prompt.base if s.ativo and s.prompt is not None else None
+
+    def passo_grade(self):
+        return PASSO
+
+    def snap(self, pt, tol, base):
+        ed, melhor, dm = self.p.ed, None, tol
+        cand = []
+        for q in ed.pilares:
+            cand += [((q.x, q.y), "centro")] + [((q.x + sx * q.bx / 2, q.y + sy * q.by / 2), "fim") for sx in (-1, 1) for sy in (-1, 1)]
+        for v in ed.vigas:
+            try:
+                a, b = pv.extremos_viga(ed, v)
+            except ValueError:
+                continue
+            cand.append((((a.x + b.x) / 2, (a.y + b.y) / 2), "medio"))
+        for lj in ed.lajes:
+            cand += [((x, y), "fim") for x in (lj.x0, lj.x1) for y in (lj.y0, lj.y1)] + [(((lj.x0 + lj.x1) / 2, (lj.y0 + lj.y1) / 2), "medio")]
+        for q, tipo in cand:
+            d = g.dist(pt, q)
+            if d < dm:
+                melhor, dm = (q, tipo), d
+        return melhor
+
+    def ao_clicar(self, raw, pt):
+        s = self.p.sessao
+        if s.ativo:
+            tipo = s.prompt.tipo
+            if tipo in ("selecao", "objeto"):
+                alvo = pv.elemento_mais_proximo(self.p.ed, raw[0], raw[1])
+                if alvo is None:
+                    self.p.escrever_log("Nenhum elemento neste ponto.")
+                    return
+                self.p.responder(s.entrada(Selecao([alvo[1]], ponto=raw)))
+            elif tipo in ("ponto", "pontonum"):
+                self.p.responder(s.entrada(pt))
+            return
+        self.p.clicar(pt[0], pt[1])
+
+    def ao_janela(self, p1, p2):
+        nomes = pc.na_janela(self.p.ed, p1, p2)
+        s = self.p.sessao
+        if s.ativo:
+            if s.prompt.tipo == "selecao":
+                self.p.responder(s.entrada(Selecao(nomes)))
+            return
+        self.p.selecao_multipla = set(nomes)
+        self.p.rotulo_status.setText(f"{len(nomes)} elemento(s) selecionado(s) (use um comando CAD ou Delete).")
+        self.p.redesenhar_planta()
+
+    def ao_mover(self, pt):
+        self.p.rotulo_coord.setText(f"x = {pt[0]:.3f}   y = {pt[1]:.3f}")
+        return self.p.sessao.preview(pt), ""
+
+    def ao_enter(self):
+        if self.p.sessao.ativo:
+            self.p.responder(self.p.sessao.entrada(""))
+        elif self.ultimo_comando:
+            self.p.comando(self.ultimo_comando)
+
+    def ao_cancelar(self):
+        self.p.responder(self.p.sessao.cancelar())
+        self.p.selecao_multipla.clear()
+        self.p._pendente = None
+        self.p.redesenhar_planta()
+
+    def ao_tecla(self, tecla):
+        if tecla == "delete" and not self.p.sessao.ativo and self.p.selecao_multipla:
+            self.p.comando("APAGAR")
+
+    def ao_mensagem(self, msg):
+        self.p.escrever_log(msg)
 
 
 class PainelEdificio(QWidget):
@@ -144,10 +250,12 @@ class PainelEdificio(QWidget):
         rolagem.setWidget(form_w)
 
         self.abas = QTabWidget()
-        self.fig_planta = Figure(figsize=(6, 5), layout="constrained")
-        self.canvas_planta = FigureCanvasQTAgg(self.fig_planta)
-        self.canvas_planta.mpl_connect("button_press_event", self._evento_clique)
-        self.abas.addTab(self.canvas_planta, "Planta (desenho)")
+        self.selecao_multipla: set = set()
+        self.sessao = SessaoEdificio(self.ed)
+        self.sessao.ao_modificar = self._apos_edicao_cad
+        self.ctrl = ControladorEdificio(self)
+        self.canvas_planta = CanvasCAD(self.ctrl)
+        self.abas.addTab(self._montar_aba_planta(), "Planta (desenho)")
         self.tab_pilares = self._tabela(["Nome", "x (m)", "y (m)", "bx (cm)", "by (cm)", "Divisa"])
         self.tab_vigas = self._tabela(["Nome", "Pilar 1", "Pilar 2", "b (cm)", "h (cm)", "Alvenaria"])
         self.tab_lajes = self._tabela(["Nome", "x0 (m)", "y0 (m)", "x1 (m)", "y1 (m)", "h (cm)"])
@@ -188,6 +296,97 @@ class PainelEdificio(QWidget):
         for t, nome in ((self.tab_pilares, "p"), (self.tab_vigas, "v"), (self.tab_lajes, "l")):
             t.itemChanged.connect(lambda item, n=nome: self._ao_editar(n, item))
         self._atualizar_tudo()
+        self.canvas_planta.zoom_extensao()
+
+    # ------------------------------------------------------------ aba da planta com ferramentas CAD
+    def _montar_aba_planta(self) -> QWidget:
+        linha = QHBoxLayout()
+        self.botoes_cad = {}
+        for nome, cmd in CMDS_CAD:
+            b = QPushButton(nome)
+            b.clicked.connect(lambda _=False, c=cmd: self.comando(c))
+            self.botoes_cad[cmd] = b
+            linha.addWidget(b)
+        for nome, fn in (("Desfazer", lambda: self.comando("DESFAZER")), ("Refazer", lambda: self.comando("REFAZER")),
+                         ("Zoom extensão", lambda: self.canvas_planta.zoom_extensao())):
+            b = QPushButton(nome)
+            b.clicked.connect(lambda _=False, f=fn: f())
+            linha.addWidget(b)
+        self.chk_ortho = QCheckBox("Ortogonal (F8)")
+        self.chk_ortho.toggled.connect(lambda v: setattr(self.canvas_planta, "ortho", v))
+        self.chk_snap = QCheckBox("Captura (F3)")
+        self.chk_snap.setChecked(True)
+        self.chk_snap.toggled.connect(lambda v: setattr(self.canvas_planta, "snap_ativo", v))
+        linha.addWidget(self.chk_ortho)
+        linha.addWidget(self.chk_snap)
+        linha.addStretch(1)
+        self.rotulo_prompt = QLabel("Comando:")
+        self.rotulo_coord = QLabel("x = 0.000   y = 0.000")
+        self.linha_cmd = QLineEdit()
+        self.linha_cmd.setPlaceholderText("Comandos: M, CO, RO, MI, AR, S (esticar), E, PILAR, V, LAJE, U, REDO  |  pontos: x,y  @dx,dy  @d<ângulo")
+        self.linha_cmd.returnPressed.connect(self._enviar_linha)
+        self.log_cmd = QPlainTextEdit()
+        self.log_cmd.setReadOnly(True)
+        self.log_cmd.setMaximumHeight(70)
+        v = QVBoxLayout()
+        v.addLayout(linha)
+        v.addWidget(self.canvas_planta, 1)
+        v.addWidget(self.log_cmd)
+        info = QHBoxLayout()
+        info.addWidget(self.rotulo_prompt, 1)
+        info.addWidget(self.rotulo_coord)
+        v.addLayout(info)
+        v.addWidget(self.linha_cmd)
+        w = QWidget()
+        w.setLayout(v)
+        return w
+
+    def escrever_log(self, msg: str) -> None:
+        if msg:
+            self.log_cmd.appendPlainText(msg)
+
+    def comando(self, nome: str) -> None:
+        if nome not in ("DESFAZER", "REFAZER"):
+            self.ctrl.ultimo_comando = nome
+            if not self.sessao.ativo and self.selecao_multipla:
+                self.sessao.sel = set(self.selecao_multipla)          # seleção prévia (substantivo-verbo)
+        self.responder(self.sessao.iniciar(nome))
+
+    def responder(self, resp) -> None:
+        if resp.mensagem:
+            self.escrever_log(resp.mensagem)
+            self.rotulo_status.setText(resp.mensagem)
+        self.rotulo_prompt.setText(resp.prompt.texto if resp.prompt is not None else "Comando:")
+        if not self.sessao.ativo:
+            self.selecao_multipla.clear()
+        self.canvas_planta.redesenhar()
+
+    def _enviar_linha(self) -> None:
+        texto = self.linha_cmd.text()
+        self.linha_cmd.clear()
+        if texto:
+            self.escrever_log(f"> {texto}")
+        base = self.ctrl.base_atual()
+        direcao = g.angulo(base, self.canvas_planta.cursor) if base is not None else None
+        if not self.sessao.ativo and texto.strip():
+            self.ctrl.ultimo_comando = texto.strip()
+            if self.selecao_multipla:
+                self.sessao.sel = set(self.selecao_multipla)          # seleção prévia (substantivo-verbo)
+        self.responder(self.sessao.digitar(texto, direcao))
+
+    def _apos_edicao_cad(self) -> None:
+        """Chamado pela sessão depois de cada alteração (inclusive desfazer/refazer): invalida o resultado e redesenha tudo."""
+        self.resultado = None
+        self.selecao, self._pendente = None, None
+        self._atualizar_tudo()
+
+    def _com_historico(self, f, *args):
+        """Executa uma edição legada (clique de ferramenta, gerador, tabela) registrando-a no desfazer/refazer."""
+        antes = self.sessao._snap()
+        r = f(*args)
+        if self.sessao._snap() != antes:
+            self.sessao.registrar_edicao_externa(antes)
+        return r
 
     # ------------------------------------------------------------ utilitários de tabela
     @staticmethod
@@ -215,6 +414,9 @@ class PainelEdificio(QWidget):
         self._preencher(self.tab_lajes, [(l_.nome, f"{l_.x0:g}", f"{l_.y0:g}", f"{l_.x1:g}", f"{l_.y1:g}", f"{l_.h * 100:g}") for l_ in ed.lajes])
 
     def _ao_editar(self, qual: str, item: QTableWidgetItem) -> None:
+        self._com_historico(self._ao_editar_interno, qual, item)
+
+    def _ao_editar_interno(self, qual: str, item: QTableWidgetItem) -> None:
         i, j, txt = item.row(), item.column(), item.text().strip()
         try:
             if qual == "p":
@@ -273,6 +475,10 @@ class PainelEdificio(QWidget):
 
     def escrever(self, ed: pv.Edificio) -> None:
         self.ed = ed
+        self.sessao.ed = ed
+        self.sessao._passado.clear()
+        self.sessao._futuro.clear()
+        self.selecao_multipla.clear()
         self.campo_nome.setText(ed.nome)
         self.campo_npav.setValue(ed.n_pavimentos)
         self.campo_pe.setValue(ed.pe_direito)
@@ -287,6 +493,7 @@ class PainelEdificio(QWidget):
         self.resultado = None
         self.selecao, self._pendente = None, None
         self._atualizar_tudo()
+        self.canvas_planta.zoom_extensao()
 
     def para_dict(self) -> dict:
         return pv.para_dict(self.ler())
@@ -296,6 +503,10 @@ class PainelEdificio(QWidget):
 
     # ------------------------------------------------------------ gerador
     def gerar(self) -> None:
+        self._com_historico(self._gerar_interno)
+        self.canvas_planta.zoom_extensao()
+
+    def _gerar_interno(self) -> None:
         try:
             novo = pv.gerar_grade(_numeros(self.campo_vaos_x.text(), "vão em x"), _numeros(self.campo_vaos_y.text(), "vão em y"),
                                   self.campo_bx.value() / 100, self.campo_by.value() / 100, self.campo_bv.value() / 100, self.campo_hv.value() / 100,
@@ -318,10 +529,6 @@ class PainelEdificio(QWidget):
                  "Laje": "clique em dois cantos opostos.", "Apagar": "clique no elemento a apagar."}
         self.rotulo_status.setText(f"{nome}: {dicas[nome]}")
 
-    def _evento_clique(self, ev) -> None:
-        if ev.xdata is not None and ev.ydata is not None and ev.inaxes is not None:
-            self.clicar(float(ev.xdata), float(ev.ydata))
-
     def _snap(self, x: float, y: float) -> tuple[float, float]:
         sx = [p.x for p in self.ed.pilares]
         sy = [p.y for p in self.ed.pilares]
@@ -330,6 +537,9 @@ class PainelEdificio(QWidget):
         return x, y
 
     def clicar(self, x: float, y: float) -> None:
+        self._com_historico(self._clicar_interno, x, y)
+
+    def _clicar_interno(self, x: float, y: float) -> None:
         """Trata um clique na planta (coordenadas em metros) conforme a ferramenta; erros viram mensagem."""
         try:
             alvo = pv.elemento_mais_proximo(self.ed, x, y)
@@ -373,11 +583,7 @@ class PainelEdificio(QWidget):
 
     # ------------------------------------------------------------ desenhos
     def redesenhar_planta(self) -> None:
-        self.fig_planta.clear()
-        ax = self.fig_planta.add_subplot(1, 1, 1)
-        desenhar_planta(ax, self.ed, self.selecao)
-        ax.set_title(f"{self.ed.nome}: pavimento tipo ({len(self.ed.pilares)} pilares, {len(self.ed.vigas)} vigas, {len(self.ed.lajes)} lajes)", fontsize=8)
-        self.canvas_planta.draw_idle()
+        self.canvas_planta.redesenhar()
 
     def redesenhar_iso(self) -> None:
         if not self.ed.pilares:

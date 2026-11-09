@@ -40,6 +40,15 @@ def autoteste(saida: str) -> int:
         from estrutcalc.report.materiais_pdf import gerar_materiais_pdf
         proj = projeto_padrao()
         from estrutcalc.ui.janela_fundacoes import TIPOS
+        from estrutcalc.cad.dxf_io import exportar_dxf, importar_dxf
+        from estrutcalc.cad.modelo import Desenho
+        cad = Desenho()
+        cad.retangulo((0, 0), (4, 3))
+        cad.circulo((2, 1.5), 1.0)
+        cad.copiar([1], 5, 0)
+        with tempfile.TemporaryDirectory() as d:
+            exportar_dxf(cad, os.path.join(d, "c.dxf"))
+            n_cad = len(importar_dxf(os.path.join(d, "c.dxf"))[0].entidades)
         from estrutcalc.core.edificio_calculo import calcular_edificio
         from estrutcalc.core.pavimento import gerar_grade
         ed_res = calcular_edificio(gerar_grade([4.0], [4.0], n_pavimentos=2))
@@ -50,9 +59,9 @@ def autoteste(saida: str) -> int:
             exportar_materiais_xlsx(lista, os.path.join(d, "m.xlsx"))
             gerar_materiais_pdf(lista, os.path.join(d, "m.pdf"))
             materiais = os.path.getsize(os.path.join(d, "m.xlsx")) > 0 and os.path.getsize(os.path.join(d, "m.pdf")) > 0
-        ok = n_ifc == len(cena) == n_dxf and r.md_pos > 0 and rs.ok and prancha and materiais and ed_res.ok
+        ok = n_ifc == len(cena) == n_dxf and r.md_pos > 0 and rs.ok and prancha and materiais and ed_res.ok and n_cad == 3
         texto = (f"{'OK' if ok else 'FALHA'} md_pos={r.md_pos:.1f} ifc={n_ifc} dxf={n_dxf} cena={len(cena)} "
-                 f"sapata={rs.A:g}x{rs.B:g} aco={lista.aco_total():.1f}kg edificio={len(ed_res.elementos)}")
+                 f"sapata={rs.A:g}x{rs.B:g} aco={lista.aco_total():.1f}kg edificio={len(ed_res.elementos)} cad={n_cad}")
     except Exception as e:  # noqa: BLE001 - o autoteste reporta qualquer falha do pacote
         ok, texto = False, f"FALHA {type(e).__name__}: {e}"
     with open(saida, "w", encoding="utf-8") as f:

@@ -39,6 +39,7 @@ from estrutcalc.ui.painel_3d import Painel3D
 from estrutcalc.ui.painel_alvenaria import PainelAlvenaria
 from estrutcalc.ui.painel_fundacoes import PainelFundacoes
 from estrutcalc.ui.janela_detalhamento import DetalhamentoMixin
+from estrutcalc.ui.janela_cad import CadMixin
 from estrutcalc.ui.janela_edificio import EdificioMixin
 from estrutcalc.ui.janela_fundacoes import FundacoesMixin
 from estrutcalc.ui.painel_madeira import PainelMadeira
@@ -70,7 +71,7 @@ def _spin(minimo, maximo, valor, casas=2, passo=1.0):
     return s
 
 
-class JanelaPrincipal(EdificioMixin, FundacoesMixin, DetalhamentoMixin, QMainWindow):
+class JanelaPrincipal(CadMixin, EdificioMixin, FundacoesMixin, DetalhamentoMixin, QMainWindow):
     def __init__(self, interativo: bool = True):
         super().__init__()
         self.interativo = interativo
@@ -137,6 +138,7 @@ class JanelaPrincipal(EdificioMixin, FundacoesMixin, DetalhamentoMixin, QMainWin
         self.abas.addTab(self.painel_fundacoes, "Sapata isolada")
         self._criar_abas_fundacoes()
         self._criar_aba_edificio()
+        self._criar_aba_desenho()
         self.painel_3d = Painel3D()
         self.painel_3d.montar_pedido.connect(self.montar_cena_3d)
         self.painel_3d.limpar_pedido.connect(self.limpar_cena_3d)
@@ -309,6 +311,7 @@ class JanelaPrincipal(EdificioMixin, FundacoesMixin, DetalhamentoMixin, QMainWin
         menu("Fundações", self.acoes_fundacoes(A))
         menu("Escada e reservatório", self.acoes_fundacoes(A, "outros"))
         menu("Edifício", self.acoes_edificio(A))
+        menu("Desenho 2D", self.acoes_desenho(A))
         menu("Ver", [claro, escuro])
         menu("Ajuda", [sobre])
         for nome, acoes in (("Arquivo", [novo, abrir_a, salvar_a]), ("Desenho", [T[n] for n in FERRAMENTAS]),
@@ -881,6 +884,8 @@ class JanelaPrincipal(EdificioMixin, FundacoesMixin, DetalhamentoMixin, QMainWin
     def calcular(self):
         if self.abas.currentWidget() is self.painel_edificio:
             return self.calcular_edificio_ui()
+        if self.abas.currentWidget() is self.painel_desenho:
+            return None
         for tipo_f, painel_f in self.paineis_fund.items():
             if self.abas.currentWidget() is painel_f:
                 return self.calcular_fundacao(tipo_f)
@@ -931,6 +936,7 @@ class JanelaPrincipal(EdificioMixin, FundacoesMixin, DetalhamentoMixin, QMainWin
         self.painel_fundacoes.escrever(Sapata())
         self.fundacoes_limpar()
         self.edificio_limpar()
+        self.desenho_de_dict(None)
         self._aplicar(projeto_padrao())
 
     def salvar_projeto(self, caminho: str):
@@ -942,7 +948,7 @@ class JanelaPrincipal(EdificioMixin, FundacoesMixin, DetalhamentoMixin, QMainWin
                                   barra_madeira=self.painel_madeira.para_dict(),
                                   parede_alvenaria=self.painel_alvenaria.para_dict(),
                                   sapata=self.painel_fundacoes.para_dict(), fundacoes=self.fundacoes_para_dict(),
-                                  edificio=self.edificio_para_dict()), caminho)
+                                  edificio=self.edificio_para_dict(), desenho2d=self.desenho_para_dict()), caminho)
         except ErroProjeto as e:
             self.mostrar_erro(str(e))
             return
@@ -968,9 +974,9 @@ class JanelaPrincipal(EdificioMixin, FundacoesMixin, DetalhamentoMixin, QMainWin
         for k_ in self.resultados_fund:
             self.resultados_fund[k_] = None
         laje, pilar, portico, aco, madeira = p.laje, p.pilar, p.portico, p.barra_aco, p.barra_madeira
-        alvenaria, sapata, fundacoes, edificio = p.parede_alvenaria, p.sapata, p.fundacoes, p.edificio
+        alvenaria, sapata, fundacoes, edificio, desenho2d = p.parede_alvenaria, p.sapata, p.fundacoes, p.edificio, p.desenho2d
         p = replace(p, laje=None, pilar=None, portico=None, barra_aco=None, barra_madeira=None,
-                    parede_alvenaria=None, sapata=None, fundacoes=None, edificio=None)
+                    parede_alvenaria=None, sapata=None, fundacoes=None, edificio=None, desenho2d=None)
         self._aplicar(p)
         if laje:
             self.painel_laje.de_dict(laje)
@@ -992,6 +998,7 @@ class JanelaPrincipal(EdificioMixin, FundacoesMixin, DetalhamentoMixin, QMainWin
         self.fundacoes_de_dict(fundacoes)
         self.resultado_edificio = None
         self.edificio_de_dict(edificio)
+        self.desenho_de_dict(desenho2d)
 
     def gerar_relatorio(self, caminho: str):
         if self.ultimo_resultado is None:

@@ -7,7 +7,7 @@ from PySide6.QtCore import Qt
 from estrutcalc.core.calculo import AVISO
 from estrutcalc.ui.janela import JanelaPrincipal
 
-MENUS = ["Arquivo", "Editar", "Modelo", "Cargas", "Calcular", "Resultados", "Relatório", "Fundações", "Escada e reservatório", "Edifício", "Ver", "Ajuda"]
+MENUS = ["Arquivo", "Editar", "Modelo", "Cargas", "Calcular", "Resultados", "Relatório", "Fundações", "Escada e reservatório", "Edifício", "Desenho 2D", "Ver", "Ajuda"]
 
 
 @pytest.fixture
