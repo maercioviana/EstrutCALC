@@ -181,7 +181,7 @@ def renomear_eixo(m: Modelo, i: int, nome: str) -> None:
 
 
 # ---------------------------------------------------------------- elementos
-def adicionar_pilar(m: Modelo, i: int, x: float, y: float, bx: float, by: float) -> pv.PilarP:
+def adicionar_pilar(m: Modelo, i: int, x: float, y: float, bx: float, by: float, ang: float = 0.0) -> pv.PilarP:
     """Cria o pilar no pavimento i; se outro pavimento já tem pilar nesta posição, reaproveita nome e coordenadas."""
     planta = m.planta(i)
     for p in planta.pilares:
@@ -193,6 +193,7 @@ def adicionar_pilar(m: Modelo, i: int, x: float, y: float, bx: float, by: float)
         p = pv.PilarP(gemeo.nome, gemeo.x, gemeo.y, bx, by)
     else:
         p = pv.PilarP(pv._proximo_nome("P", todos), round(x, 4), round(y, 4), bx, by)
+    pv.definir_giro(p, ang)
     planta.pilares.append(p)
     return p
 
@@ -248,6 +249,30 @@ def _fracao_coberta(a0: float, a1: float, trechos: list) -> float:
     return coberto / (a1 - a0)
 
 
+def bordas_sem_viga(m: Modelo, i: int) -> list:
+    """[(laje, nome da borda, eixo "x"|"y", coordenada, início, fim)] das bordas de laje sem viga suficiente embaixo."""
+    planta, pav = m.planta(i), m.pavimentos[i]
+    lados, saida = [], []                                        # lados: (eixo, coordenada transversal, u0, u1, meia largura)
+    for v in pav.vigas:
+        a, b = pv.extremos_viga(planta, v)
+        if pv.eixo_viga(planta, v) == "x":
+            lados.append(("x", a.y, min(a.x, b.x), max(a.x, b.x), v.b / 2))
+        else:
+            lados.append(("y", a.x, min(a.y, b.y), max(a.y, b.y), v.b / 2))
+    for laje in pav.lajes:
+        for borda, eixo, coord, a0, a1 in (("inferior", "x", laje.y0, laje.x0, laje.x1), ("superior", "x", laje.y1, laje.x0, laje.x1),
+                                           ("esquerda", "y", laje.x0, laje.y0, laje.y1), ("direita", "y", laje.x1, laje.y0, laje.y1)):
+            trechos = [(u0, u1) for e, t, u0, u1, meia in lados if e == eixo and abs(t - coord) <= meia + 0.05]
+            if _fracao_coberta(a0, a1, trechos) < COBERTURA_MINIMA_BORDA:
+                saida.append((laje.nome, borda, eixo, coord, a0, a1))
+    return saida
+
+
+def mesmo_giro(p, q) -> bool:
+    d = abs(p.ang - q.ang) % 180
+    return min(d, 180 - d) <= 0.01
+
+
 def verificar(m: Modelo) -> list:
     avisos = []
     for i, pav in enumerate(m.pavimentos):
@@ -261,27 +286,19 @@ def verificar(m: Modelo) -> list:
             aviso(True, "", str(e))
             continue
         if i:
-            abaixo = {p.nome for p in m.pavimentos[i - 1].pilares}
+            abaixo = {p.nome: p for p in m.pavimentos[i - 1].pilares}
             for p in pav.pilares:
                 if p.nome not in abaixo:
                     aviso(True, p.nome, f"o pilar {p.nome} não desce: não há pilar nesta posição no pavimento de baixo.")
+                elif not mesmo_giro(p, abaixo[p.nome]):
+                    aviso(False, p.nome, f"o pilar {p.nome} tem giro diferente do pavimento de baixo ({p.ang:g}° e {abaixo[p.nome].ang:g}°).")
         ligados = {n for v in pav.vigas for n in (v.p1, v.p2)}
         for p in pav.pilares:
             if p.nome not in ligados:
                 aviso(False, p.nome, f"o pilar {p.nome} não recebe nenhuma viga.")
-        lados = []                                               # (eixo, coordenada transversal, u0, u1, meia largura)
-        for v in pav.vigas:
-            a, b = pv.extremos_viga(planta, v)
-            if pv.eixo_viga(planta, v) == "x":
-                lados.append(("x", a.y, min(a.x, b.x), max(a.x, b.x), v.b / 2))
-            else:
-                lados.append(("y", a.x, min(a.y, b.y), max(a.y, b.y), v.b / 2))
+        for laje, borda, *_ in bordas_sem_viga(m, i):
+            aviso(True, laje, f"a laje {laje} está sem viga na borda {borda} (a carga dessa parte não desceria).")
         for n, laje in enumerate(pav.lajes):
-            for borda, eixo, coord, a0, a1 in (("inferior", "x", laje.y0, laje.x0, laje.x1), ("superior", "x", laje.y1, laje.x0, laje.x1),
-                                               ("esquerda", "y", laje.x0, laje.y0, laje.y1), ("direita", "y", laje.x1, laje.y0, laje.y1)):
-                trechos = [(u0, u1) for e, t, u0, u1, meia in lados if e == eixo and abs(t - coord) <= meia + 0.05]
-                if _fracao_coberta(a0, a1, trechos) < COBERTURA_MINIMA_BORDA:
-                    aviso(True, laje.nome, f"a laje {laje.nome} está sem viga na borda {borda} (a carga dessa parte não desceria).")
             for outra in pav.lajes[n + 1:]:
                 if min(laje.x1, outra.x1) - max(laje.x0, outra.x0) > 0.05 and min(laje.y1, outra.y1) - max(laje.y0, outra.y0) > 0.05:
                     aviso(True, laje.nome, f"as lajes {laje.nome} e {outra.nome} se sobrepõem.")

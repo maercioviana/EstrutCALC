@@ -9,7 +9,7 @@ from estrutcalc.core.descida_cargas import ParametrosCargas, descer_cargas
 from estrutcalc.core.detalhe_laje import detalhar_laje
 from estrutcalc.core.detalhe_pilar import detalhar_pilar
 from estrutcalc.core.detalhe_viga import detalhar_viga_resultado
-from estrutcalc.core.ferro import ElementoDetalhado, Ferro
+from estrutcalc.core.ferro import ElementoDetalhado, Ferro, aplicar_edicao
 from estrutcalc.core.fundacoes_edificio import sugerir_fundacoes
 from estrutcalc.core.laje import Laje
 from estrutcalc.core.pavimento import Edificio, caixas_pavimento, validar
@@ -177,6 +177,18 @@ def calcular_edificio(ed: Edificio, plantas: list | None = None) -> ResultadoEdi
     return ResultadoEdificio(ed, cargas, base, elementos, fundacoes, avisos, total_g, total_q, g, plantas)
 
 
+def detalhar_elemento(res: ResultadoEdificio, e: ElementoCalc) -> ElementoDetalhado:
+    """Viga, pilar ou laje de um pavimento, já com as barras editadas pelo usuário (`res.edicoes`). ValueError ou AttributeError se não foi dimensionado."""
+    d = {"viga": lambda: detalhar_viga_resultado(e.projeto, e.resultado), "pilar": lambda: detalhar_pilar(e.resultado),
+         "laje": lambda: detalhar_laje(e.resultado)}[e.tipo]()
+    return aplicar_edicao(d, getattr(res, "edicoes", {}).get(e.nome))
+
+
+def detalhar_fundacoes(res: ResultadoEdificio) -> list[ElementoDetalhado]:
+    edicoes = getattr(res, "edicoes", {})
+    return [aplicar_edicao(f.elemento, edicoes.get(f"fundação {f.elemento.nome}")) for f in res.fundacoes if f.elemento is not None]
+
+
 def elementos_detalhados(res: ResultadoEdificio) -> list[ElementoDetalhado]:
     """Um elemento por pavimento e tipo (vigas, pilares, lajes) e um por fundação, para a lista de materiais."""
     saida = []
@@ -185,12 +197,7 @@ def elementos_detalhados(res: ResultadoEdificio) -> list[ElementoDetalhado]:
             ferros, conc, forma, avisos = [], 0.0, 0.0, []
             for e in res.do_tipo(tipo, k):
                 try:
-                    if tipo == "viga":
-                        d = detalhar_viga_resultado(e.projeto, e.resultado)
-                    elif tipo == "pilar":
-                        d = detalhar_pilar(e.resultado)
-                    else:
-                        d = detalhar_laje(e.resultado)
+                    d = detalhar_elemento(res, e)
                 except (ValueError, AttributeError) as ex:
                     avisos.append(f"{e.nome}: {ex}")
                     continue
@@ -198,5 +205,4 @@ def elementos_detalhados(res: ResultadoEdificio) -> list[ElementoDetalhado]:
                 conc, forma = conc + d.concreto_m3, forma + d.forma_m2
                 avisos += [f"{e.nome}: {a}" for a in d.avisos]
             saida.append(ElementoDetalhado(f"Pav {k} — {rot}", rot, ferros, conc, forma, avisos))
-    saida += [f.elemento for f in res.fundacoes if f.elemento is not None]
-    return saida
+    return saida + detalhar_fundacoes(res)

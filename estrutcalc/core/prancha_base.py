@@ -78,15 +78,17 @@ def cm(x: float) -> str:
     return f"{x * 100:g}"
 
 
-def quadro_ferros(p, ferros: list[Ferro], x: float, y_topo: float, titulo: str = "QUADRO DE FERROS") -> float:
-    """Desenha a tabela (Pos., φ, Qtd., C. unit., C. total, Peso) com linha de total; devolve o peso total (kg)."""
+def quadro_ferros(p, ferros: list[Ferro], x: float, y_topo: float, titulo: str = "QUADRO DE FERROS", elem=None) -> float:
+    """Desenha a tabela (Pos., φ, Qtd., C. unit., C. total, Peso) com linha de total; devolve o peso total (kg).
+    `elem`: elemento detalhado; se o usuário editou as barras, a tabela diz isso e não passa da altura prevista na folha."""
     quadro = [dict(pos=f.pos, bitola_mm=f.bitola_mm, n=f.n, comp=f.comp, total=f.total, peso=f.peso) for f in ferros]
     peso_total = sum(q["peso"] for q in quadro)
     colunas = [20, 20, 20, 35, 35, 25]
     xs = [x]
     for w in colunas:
         xs.append(xs[-1] + w)
-    alt = 7.0
+    editado = elem is not None and bool(elem.calculados)
+    alt = 7.0 * min(1.0, (len(elem.calculados) + 2) / (len(ferros) + 2)) if editado else 7.0
     cab = ["Pos.", "φ (mm)", "Qtd.", "C. unit. (m)", "C. total (m)", "Peso (kg)"]
     linhas = [cab] + [[q["pos"], f"{q['bitola_mm']:g}", str(q["n"]), f"{q['comp']:.2f}", f"{q['total']:.2f}",
                        f"{q['peso']:.1f}"] for q in quadro] + [["Total", "", "", "", "", f"{peso_total:.1f}"]]
@@ -94,10 +96,13 @@ def quadro_ferros(p, ferros: list[Ferro], x: float, y_topo: float, titulo: str =
         yb = y_topo - (i + 1) * alt
         retangulo(p, "TEXTOS", xs[0], yb, xs[-1], yb + alt)
         for j, txt in enumerate(lin):
-            texto(p, xs[j] + 1.5, yb + 2.2, txt, 2.3)
+            texto(p, xs[j] + 1.5, yb + 0.3 * alt, txt, min(2.3, 0.6 * alt))
     for xv in xs[1:-1]:
         linha(p, "TEXTOS", (xv, y_topo - len(linhas) * alt), (xv, y_topo))
-    texto(p, x, y_topo + 3, titulo, 3.0)
+    if editado:
+        texto(p, x, y_topo + 3, titulo + " — BARRAS EDITADAS: vale este quadro; o desenho é o do cálculo", 2.2)
+    else:
+        texto(p, x, y_topo + 3, titulo, 3.0)
     return peso_total
 
 

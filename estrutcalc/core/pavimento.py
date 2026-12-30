@@ -1,4 +1,5 @@
 """Modelo do edifício: pavimento tipo (pilares, vigas, lajes), gerador de grade, validação e conversão para caixas. SI: m, kN/m², kN/m."""
+import math
 from dataclasses import asdict, dataclass, field
 
 from estrutcalc.core.caixas import Caixa
@@ -16,6 +17,7 @@ class PilarP:
     bx: float = 0.25                # dimensão em x (m)
     by: float = 0.40                # dimensão em y (m)
     divisa: str = ""                # "", "x0", "x1", "y0", "y1": lado do lote em que o pilar está encostado
+    ang: float = 0.0                # giro em planta (graus, anti-horário, 0 a 180); múltiplo de 90° vira troca de bx e by
 
 
 @dataclass
@@ -77,6 +79,36 @@ def de_dict(d: dict) -> Edificio:
 
 
 # ---------------------------------------------------------------- consultas
+def cantos_retangulo(x: float, y: float, bx: float, by: float, ang: float = 0.0) -> list:
+    """Os 4 cantos (anti-horário) de um retângulo de centro (x, y) girado `ang` graus."""
+    c, s = math.cos(math.radians(ang)), math.sin(math.radians(ang))
+    return [(x + u * c - v * s, y + u * s + v * c) for u, v in ((-bx / 2, -by / 2), (bx / 2, -by / 2), (bx / 2, by / 2), (-bx / 2, by / 2))]
+
+
+def cantos_pilar(p: PilarP) -> list:
+    return cantos_retangulo(p.x, p.y, p.bx, p.by, p.ang)
+
+
+def limites_pilar(p: PilarP) -> tuple:
+    """(x0, y0, x1, y1) do retângulo horizontal que envolve o pilar."""
+    xs, ys = zip(*cantos_pilar(p))
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def distancia_pilar(p: PilarP, x: float, y: float) -> float:
+    """Distância do ponto à seção do pilar (maior das duas direções da seção); 0 dentro dele."""
+    c, s = math.cos(math.radians(p.ang)), math.sin(math.radians(p.ang))
+    dx, dy = x - p.x, y - p.y
+    return max(abs(dx * c + dy * s) - p.bx / 2, abs(dy * c - dx * s) - p.by / 2, 0.0)
+
+
+def definir_giro(p: PilarP, graus: float) -> None:
+    """Giro absoluto da seção. 90° é troca de bx e by, como sempre foi no programa."""
+    p.ang = round(graus % 180, 4) % 180
+    if p.ang == 90:
+        p.bx, p.by, p.ang = p.by, p.bx, 0.0
+
+
 def pilar_por_nome(ed: Edificio, nome: str) -> PilarP:
     for p in ed.pilares:
         if p.nome == nome:
@@ -215,7 +247,7 @@ def elemento_mais_proximo(ed: Edificio, x: float, y: float, tol: float = 0.4):
     """(tipo, nome) do elemento mais próximo do ponto (pilares e vigas primeiro, depois lajes) ou None."""
     melhor, d_melhor = None, tol
     for p in ed.pilares:
-        d = max(abs(p.x - x) - p.bx / 2, abs(p.y - y) - p.by / 2, 0.0)
+        d = distancia_pilar(p, x, y)
         if d < d_melhor:
             melhor, d_melhor = ("pilar", p.nome), d
     if melhor:
@@ -249,7 +281,9 @@ def caixas_pavimento(ed: Edificio) -> list:
     pe = ed.pe_direito
     caixas = []
     for p in ed.pilares:
-        caixas.append(Caixa(p.nome, "pilar", (p.x - p.bx / 2, p.y - p.by / 2, 0.0), (p.x + p.bx / 2, p.y + p.by / 2, pe - PILAR_ALTURA_ABAIXO)))
+        # caixa sem o giro: conserva a área (peso próprio); as vigas chegam ao centro do pilar, então o apoio não muda
+        bx, by = (p.by, p.bx) if 45 < p.ang < 135 else (p.bx, p.by)
+        caixas.append(Caixa(p.nome, "pilar", (p.x - bx / 2, p.y - by / 2, 0.0), (p.x + bx / 2, p.y + by / 2, pe - PILAR_ALTURA_ABAIXO)))
     for v in ed.vigas:
         a, b = extremos_viga(ed, v)
         if eixo_viga(ed, v) == "x":

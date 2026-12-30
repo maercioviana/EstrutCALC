@@ -5,7 +5,7 @@ from estrutcalc.core.calculo import COBRIMENTO_CM
 from estrutcalc.core.calculo_portico import ResultadoPortico
 from estrutcalc.core.detalhe_pilar import detalhar_pilar
 from estrutcalc.core.detalhe_viga import detalhar_viga
-from estrutcalc.core.ferro import ElementoDetalhado
+from estrutcalc.core.ferro import ElementoDetalhado, aplicar_edicao
 
 
 def detalhar_portico(r: ResultadoPortico) -> list[ElementoDetalhado]:
@@ -31,4 +31,5 @@ def detalhar_portico(r: ResultadoPortico) -> list[ElementoDetalhado]:
         e.nome = nome
         e.geometria["nome"] = nome
         elementos.append(e)
-    return elementos
+    edicoes = getattr(r, "edicoes", {})
+    return [aplicar_edicao(e, edicoes.get(e.nome)) if e.ferros else e for e in elementos]

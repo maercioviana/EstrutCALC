@@ -12,6 +12,7 @@ class DetalhamentoMixin:
             return
         try:
             self.ultimo_resultado = calcular_projeto(self.projeto)
+            self.ligar_barras()
         except ValueError as e:
             self.mostrar_erro(str(e))
 

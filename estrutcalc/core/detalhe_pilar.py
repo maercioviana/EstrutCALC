@@ -3,11 +3,12 @@ import math
 
 from estrutcalc.core import prancha_base as pb
 from estrutcalc.core.calculo_pilar import COBRIMENTO_PILAR_CM, ResultadoPilarCalc
-from estrutcalc.core.ferro import ElementoDetalhado, Ferro
+from estrutcalc.core.ferro import ElementoDetalhado, Ferro, editavel
 
 ESPERA_PHI = 40          # espera/ancoragem da armadura no andar seguinte: 40·φ (de memória; conferir)
 
 
+@editavel
 def detalhar_pilar(r: ResultadoPilarCalc, altura: float | None = None) -> ElementoDetalhado:
     """N1 = longitudinais (as do cálculo), N2 = estribos (φt e s do cálculo). Altura padrão = máx(le_h; le_b)."""
     p = r.pilar
@@ -45,9 +46,9 @@ def montar_prancha_pilar(elem: ElementoDetalhado, papel: str = "A3", escala: int
         pb.circulo(p, "ARMADURA", (cx + x * ks, cy + y * ks), max(g["phi"] / 2000 * ks, 0.5))
     pb.cota_h(p, x0, x0 + b * ks, y0 - 6, pb.cm(b))
     pb.cota_v(p, y0, y0 + h * ks, x0 + b * ks + 6, pb.cm(h))
-    n1, n2 = elem.ferros
-    pb.texto(p, x0 - 5, y0 + h * ks + 12, f"{n1.pos}  {n1.n} φ {n1.bitola_mm:g}  C={n1.comp:.2f}", 2.6)
-    pb.texto(p, x0 - 5, y0 + h * ks + 7, f"{n2.pos}  {n2.n} φ {n2.bitola_mm:g} c/ {g['s'] * 100:g}  C={n2.comp:.2f}", 2.6)
+    n1, n2 = elem.desenho
+    pb.texto(p, x0 - 5, y0 + h * ks + 12, elem.rotulo(n1.pos, f"{n1.pos}  {n1.n} φ {n1.bitola_mm:g}  C={n1.comp:.2f}"), 2.6)
+    pb.texto(p, x0 - 5, y0 + h * ks + 7, elem.rotulo(n2.pos, f"{n2.pos}  {n2.n} φ {n2.bitola_mm:g} c/ {g['s'] * 100:g}  C={n2.comp:.2f}"), 2.6)
     pb.texto(p, x0 - 5, y0 - 18, f"SEÇÃO  esc. 1:{Es}", 3.0)
 
     E = escala or pb.escolher_escala(alt, 190.0, (10, 20, 25, 30, 50, 75, 100))
@@ -62,7 +63,7 @@ def montar_prancha_pilar(elem: ElementoDetalhado, papel: str = "A3", escala: int
             pb.linha(p, "ARMADURA", (ex + c * k, y), (ex + (h - c) * k, y))
     pb.cota_v(p, ey, ey + alt * k, ex + h * k + 8, pb.cm(alt))
     pb.texto(p, ex, ey - 8, f"ELEVAÇÃO  esc. 1:{E}", 3.0)
-    pb.quadro_ferros(p, elem.ferros, 20.0, 118.0, "QUADRO DE FERROS (CA-50)")
+    pb.quadro_ferros(p, elem.ferros, 20.0, 118.0, "QUADRO DE FERROS (CA-50)", elem=elem)
     pb.texto(p, 20, 75, f"Concreto fck = {g['fck']:g} MPa; cobrimento {c * 100:g} cm; cotas em cm.", 2.5)
     pb.texto(p, 20, 70, f"N1 com espera de {ESPERA_PHI}φ no andar seguinte; estribos com ganchos.", 2.5)
     pb.carimbo(p, W, "EstrutCALC — Pilar", [f"{elem.nome}: {pb.cm(b)} x {pb.cm(h)} cm, H = {alt:g} m"], E, papel)

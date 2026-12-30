@@ -1,11 +1,11 @@
-# EstrutCALC 0.2.0 — manual do usuário
+# EstrutCALC 0.3.0 — manual do usuário
 
 O EstrutCALC lança e calcula estruturas de concreto simples sobre uma planta de arquitetura, e traz calculadoras avulsas de concreto, aço,
 madeira, alvenaria e fundações. **É uma ferramenta de apoio: o engenheiro responsável confere e assina (ART/RRT).** Várias fórmulas foram
 escritas sem consulta ao texto oficial das normas; o arquivo `CONFERENCIA-NORMAS.md`, na pasta do programa, diz item por item o que conferir.
 
 ## 1. Instalar e abrir
-Execute `EstrutCALC-0.2.0-instalador.exe`. Ele instala só para o seu usuário, sem senha de administrador, e substitui a versão anterior sem tocar nos seus
+Execute `EstrutCALC-0.3.0-instalador.exe`. Ele instala só para o seu usuário, sem senha de administrador, e substitui a versão anterior sem tocar nos seus
 projetos. O instalador não tem assinatura digital: se o Windows avisar, use *Mais informações → Executar assim mesmo*. Este manual fica no
 menu Iniciar, em *Manual do EstrutCALC*.
 
@@ -28,7 +28,7 @@ as dos PDFs gerados valem só enquanto o projeto está aberto.
 ## 3. Lançar uma estrutura, do início ao resultado
 ### 3.1 Salvar o projeto
 *Arquivo → Salvar* (Ctrl+S) grava um arquivo `.ecalc`. Salve no começo e durante o trabalho: não há gravação automática. Projetos da versão 0.1 abrem
-normalmente; os que têm eixos, quando salvos na 0.2, não abrem mais na 0.1.
+normalmente. Projetos salvos na 0.3 podem não abrir nas versões anteriores.
 
 ### 3.2 Importar a planta
 ![Planta importada](captura-base.png)
@@ -57,17 +57,25 @@ o programa acha as duas faces e usa o centro. O quadrado verde mostra o centro e
 - São reconhecidas paredes de **5 a 40 cm** desenhadas com duas linhas paralelas. A espessura encontrada aparece no rodapé: confira.
 - Se aparecer *Não encontrei uma parede*, aproxime o zoom, clique onde as duas faces existem (fora de portas e janelas) e veja se a camada das paredes está ligada.
 - Os nomes seguem a **Sequência** escolhida, na ordem dos cliques. Duplo clique na lista **Eixos lançados** renomeia; **Apagar eixos marcados na lista** remove.
-- Ctrl+Z desfaz. Esc ou o botão direito descarta o primeiro clique.
+- Ctrl+Z desfaz. Esc ou o botão direito encerra o comando.
 
 **Grade por medidas.** Digite os vãos em metros, separados por `;`, e clique em **Criar / substituir eixos**. Atenção: este botão troca **todos** os eixos,
 inclusive os lançados pelas paredes. A grade parte sempre do ponto (0; 0).
 
 ### 3.4 Pilares, vigas e lajes
-- **Pilar**: informe bx × by e clique nos cruzamentos dos eixos. Sobre um eixo inclinado, o cursor também se prende ao longo dele.
+- **Pilar**: informe bx × by e o **Giro do pilar** (graus, sentido anti-horário) e clique nos cruzamentos dos eixos. O contorno laranja mostra como ele vai
+  ficar. Sobre um eixo inclinado, o cursor também se prende ao longo dele.
 - **Viga**: clique nos pilares em sequência; o botão direito encerra. Marque **com alvenaria em cima** quando houver parede sobre ela.
 - **Laje**: clique em dois cantos opostos. Ela precisa de viga nas quatro bordas.
 
-Para mudar uma seção, use **Selecionar** (Shift soma à seleção) e **Aplicar seções à seleção**. **Apagar** ou a tecla Delete remove. Roda do mouse: zoom; botão
+**Terminar um comando:** o botão direito ou **Esc** encerra a ferramenta e devolve a **seta de edição**. Com a seta, um clique seleciona e o **duplo clique abre os
+dados** do pilar, da viga ou da laje. Enquanto você não encerra, dá para lançar vários elementos seguidos.
+
+**Girar pilares:** selecione-os, informe o giro e clique em **Aplicar seções à seleção**, ou use **Girar pilares selecionados 90°**. O giro aparece na planta, nas
+vistas e no DXF, e a sapata isolada gira junto. O dimensionamento do pilar é feito nos eixos dele e não muda com o ângulo. Numa sapata associada ou de divisa e no
+radier, o pilar girado entra como um quadrado do menor lado, com aviso: confira a geometria.
+
+Para mudar várias seções, use **Selecionar** (Shift soma à seleção) e **Aplicar seções à seleção**. **Apagar** ou a tecla Delete remove. Roda do mouse: zoom; botão
 do meio: arrastar; duplo clique do meio: ver tudo; F3: captura de pontos; F8: ortogonal.
 
 **Limite importante:** o cálculo só aceita vigas paralelas a x ou y. O eixo inclinado serve para locar pilares; uma viga sobre ele é recusada.
@@ -84,11 +92,33 @@ iniciais são exemplos: use os do projeto e da sondagem.
 cargas até a base, dimensiona lajes, vigas e pilares e sugere as fundações. As cores mostram o aproveitamento: verde é folga, vermelho é limite ou
 reprovação. O painel de resultados traz cada verificação com fórmula, valores e item da norma.
 
-### 3.7 Memória e lista de materiais
+**Corrigir problemas** lista o que o programa sabe consertar e o que ele faria em cada caso. **Tudo vem desmarcado: só é aplicado o que você marcar**, e um Ctrl+Z
+desfaz o conjunto.
+
+![Correções com autorização](captura-correcoes.png)
+
+| Problema | Correção proposta |
+|---|---|
+| Pilar que não desce | Criar o pilar nos pavimentos de baixo |
+| Borda de laje sem viga, com pilares nos cantos | Criar a viga, com a seção mais usada no pavimento |
+| Pilar a até 10 cm de um eixo | Alinhar ao eixo |
+| Pilar com giro diferente do de baixo | Igualar ao de baixo |
+| Lajes sobrepostas e os demais | Só avisa: a decisão é sua |
+
+O programa não aumenta seções sozinho: se um elemento não atende, mude a seção e recalcule.
+
+### 3.7 Vistas: 3D, elevações e corte
+![Vista 3D](captura-vistas.png)
+
+*Lançamento → Vistas* abre a aba com o **3D** (arraste para girar), as **quatro elevações** (frontal, posterior, esquerda e direita) e o **corte**. Para cortar,
+clique em **Definir corte na planta** e em dois pontos; o que o corte atravessa aparece cheio, e o que fica atrás, claro. **Olhar para o outro lado do corte**
+inverte o sentido. As vistas acompanham o lançamento. O disquete salva em PNG, PDF ou SVG.
+
+### 3.8 Memória e lista de materiais
 *Lançamento → Memória de cálculo da estrutura (PDF)* e *Relatório → Lista de materiais* (PDF ou Excel). A lista soma também o que estiver calculado
 nas calculadoras avulsas.
 
-### 3.8 Limites do lançamento
+### 3.9 Limites do lançamento
 Vigas em x ou y, sempre entre dois pilares; lajes retangulares; todo pilar precisa continuar até o primeiro pavimento (sem viga de transição); pilares sem momento de ligação
 com as vigas (vale o momento mínimo da norma); sem vento nem γz. Paredes curvas não geram eixo.
 
@@ -171,6 +201,19 @@ editável), concreto (m³) e fôrma (m²) de todos os elementos já calculados. 
 recalcula. Limites desta versão: estribos de viga com espaçamento único (o do maior cortante), sem decalagem nem cortes de armadura
 por diagrama, pilares sem grampos, lajes retangulares isoladas. Regras de ancoragem, ganchos e espaçamentos são de memória:
 confira em `CONFERENCIA-NORMAS.md`.
+
+## Edição de barras
+![Janela de edição de barras](captura-barras.png)
+
+**Editar barras…** está nos menus *Relatório* (todos os elementos), *Fundações*, *Escada e reservatório* e *Edifício* (que inclui o lançamento). Calcule antes; depois
+escolha o elemento e mude posição, bitola, quantidade, comprimento e descrição. Dá para adicionar, duplicar e remover; **Voltar ao calculado** descarta a edição.
+
+- As barras editadas valem na memória, no quadro de ferros das pranchas e na lista de materiais, e ficam gravadas no projeto.
+- **Menos aço que o calculado é permitido, com aviso vermelho** (*ABAIXO DO CALCULADO*), que também sai na memória e na lista. Barra mais curta que a calculada também avisa.
+  A comparação é por posição; uma duplicada (N1a) soma com a original (N1).
+- As verificações do cálculo continuam sendo as da armadura **calculada**: o programa não refaz o cálculo com as barras editadas.
+- O desenho da prancha também é o do cálculo; a prancha avisa que vale o quadro.
+- Se o cálculo mudar depois da edição, as barras são mantidas com o aviso **REVISAR**. Confira e clique em **Já revisei: manter estas barras**, ou volte ao calculado.
 
 ## Módulos (abas)
 Planta/Diagramas (viga), Laje, Pilar, Pórtico, Aço, Madeira, Alvenaria, Fundações e 3D. Cada aba tem o botão de cálculo

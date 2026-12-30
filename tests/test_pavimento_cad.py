@@ -231,4 +231,5 @@ def test_previa_nao_altera_o_pavimento():
     s.entrada("")
     s.entrada((0, 0))
     pv_ = s.preview((3, 0))
-    assert any(p[0] == "retangulo" for p in pv_) and xy(ed)["P1"] == (0.0, 0.0)
+    assert sum(p[0] == "linha" for p in pv_) >= 4       # contorno do pilar
+    assert xy(ed)["P1"] == (0.0, 0.0)

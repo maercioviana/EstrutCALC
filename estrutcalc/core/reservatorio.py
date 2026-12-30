@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from estrutcalc.core import prancha_base as pb
 from estrutcalc.core.calculo_laje import calcular_laje
 from estrutcalc.core.detalhe_laje import detalhar_laje
-from estrutcalc.core.ferro import ElementoDetalhado, Ferro
+from estrutcalc.core.ferro import ElementoDetalhado, Ferro, editavel
 from estrutcalc.core.laje import Laje
 from estrutcalc.design import sapata as s
 from estrutcalc.design import servico as sv
@@ -177,12 +177,13 @@ def calcular_reservatorio(sp: Reservatorio) -> ResultadoReservatorio:
     return res
 
 
+@editavel
 def elemento_reservatorio(r: ResultadoReservatorio) -> ElementoDetalhado:
     return r.elem
 
 
 def montar_prancha_reservatorio(r: ResultadoReservatorio, papel: str = "A3", escala: int | None = None) -> dict:
-    e = r.elem
+    e = elemento_reservatorio(r)
     g = e.geometria
     sp = r.res
     p, W, H = pb.nova_prancha(papel)
@@ -219,10 +220,10 @@ def montar_prancha_reservatorio(r: ResultadoReservatorio, papel: str = "A3", esc
     pb.retangulo(p, "ARMADURA", px0 + (hp - c) * kp, py0 + (hp - c) * kp, px0 + wmax - (hp - c) * kp, py0 + (lye - hp + c) * kp)
     pb.texto(p, px0, py0 - 8, f"PLANTA (esquema)  esc. 1:{E}", 2.8)
     # lista de ferros em texto + quadro
-    nlin = len(e.ferros)
-    for i, f in enumerate(e.ferros):
-        pb.texto(p, 20, 112 - 3.6 * i, f"{f.pos}  {f.n} φ {f.bitola_mm:g}  C={f.comp:.2f}  ({f.descricao})", 2.0)
-    pb.quadro_ferros(p, e.ferros, 190.0, 125.0 if nlin <= 8 else 140.0, "QUADRO DE FERROS (CA-50)")
+    nlin = len(e.desenho)
+    for i, f in enumerate(e.desenho):
+        pb.texto(p, 20, 112 - 3.6 * i, e.rotulo(f.pos, f"{f.pos}  {f.n} φ {f.bitola_mm:g}  C={f.comp:.2f}  ({f.descricao})"), 2.0)
+    pb.quadro_ferros(p, e.ferros, 190.0, 125.0 if nlin <= 8 else 140.0, "QUADRO DE FERROS (CA-50)", elem=e)
     pb.carimbo(p, W, "EstrutCALC — Reservatório", [f"{e.nome}: {sp.lx:g} x {sp.ly:g} m, H = {sp.H:g} m"], E, papel)
     return pb.empacotar(p, E, papel, W, H, e.ferros)
 

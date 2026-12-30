@@ -31,6 +31,7 @@ class Projeto:
     fundacoes: dict | None = None  # corrida, bloco, associada, divisa e radier (opcional)
     edificio: dict | None = None  # pavimento tipo, pavimentos, solo (opcional)
     desenho2d: dict | None = None  # desenho 2D livre estilo CAD (opcional)
+    barras: dict | None = None  # barras editadas pelo usuário, por elemento (opcional)
     modelo: dict | None = None  # lançamento estrutural: eixos, pavimentos e base DWG/DXF (opcional)
 
 
@@ -65,6 +66,6 @@ def abrir(caminho: str) -> Projeto:
                     [CargaPontual(**c) for c in v["pontuais"]])
         return Projeto(dados["nome"], viga, dados["secao"], dados["fck_MPa"], dados["aco"],
                        dados["cargas_g"], dados["cargas_q"], dados.get("laje"), dados.get("pilar"), dados.get("portico"), dados.get("barra_aco"),
-                       dados.get("barra_madeira"), dados.get("parede_alvenaria"), dados.get("sapata"), dados.get("fundacoes"), dados.get("edificio"), dados.get("desenho2d"), dados.get("modelo"))
+                       dados.get("barra_madeira"), dados.get("parede_alvenaria"), dados.get("sapata"), dados.get("fundacoes"), dados.get("edificio"), dados.get("desenho2d"), dados.get("barras"), dados.get("modelo"))
     except (KeyError, TypeError) as e:
         raise ErroProjeto("O arquivo de projeto está incompleto ou danificado.") from e

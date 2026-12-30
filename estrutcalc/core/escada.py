@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from estrutcalc.core import prancha_base as pb
-from estrutcalc.core.ferro import ElementoDetalhado, Ferro
+from estrutcalc.core.ferro import ElementoDetalhado, Ferro, editavel
 from estrutcalc.design import sapata as s
 from estrutcalc.design.check import Check
 from estrutcalc.design.flexao import dimensionar_flexao
@@ -146,6 +146,7 @@ def calcular_escada(sp: Escada) -> ResultadoEscada:
                            dict(bitola_mm=fd_, espac=sd_), util, g)
 
 
+@editavel
 def elemento_escada(r: ResultadoEscada) -> ElementoDetalhado:
     sp, c = r.escada, r.escada.cobrimento
     p, dd = r.principal, r.distribuicao
@@ -189,9 +190,9 @@ def montar_prancha_escada(r: ResultadoEscada, papel: str = "A3", escala: int | N
     pb.cota_h(p, x0, x0 + Ltot * k, y0 - 10, pb.cm(Ltot))
     pb.cota_v(p, y0, y0 + alt * k, x0 + Ltot * k + 8, pb.cm(alt))
     pb.texto(p, x0, y0 - 20, f"CORTE LONGITUDINAL  esc. 1:{E}  ({r.n_degraus} degraus, e = {pb.cm(sp.espelho)} cm, p = {r.piso * 100:.1f} cm)", 2.8)
-    n1, n2 = e.ferros
-    pb.texto(p, x0, y0 + alt * k + hv * k + 14, f"N1  {n1.n} φ {n1.bitola_mm:g} c/ {r.principal['espac'] * 100:g}  C={n1.comp:.2f} (principal)", 2.6)
-    pb.texto(p, x0, y0 + alt * k + hv * k + 9, f"N2  {n2.n} φ {n2.bitola_mm:g} c/ {r.distribuicao['espac'] * 100:g}  C={n2.comp:.2f} (distribuição)", 2.6)
+    n1, n2 = e.desenho
+    pb.texto(p, x0, y0 + alt * k + hv * k + 14, e.rotulo("N1", f"N1  {n1.n} φ {n1.bitola_mm:g} c/ {r.principal['espac'] * 100:g}  C={n1.comp:.2f} (principal)"), 2.6)
+    pb.texto(p, x0, y0 + alt * k + hv * k + 9, e.rotulo("N2", f"N2  {n2.n} φ {n2.bitola_mm:g} c/ {r.distribuicao['espac'] * 100:g}  C={n2.comp:.2f} (distribuição)"), 2.6)
     # planta
     px0, py0 = 250.0, 160.0
     kp = k
@@ -201,7 +202,7 @@ def montar_prancha_escada(r: ResultadoEscada, papel: str = "A3", escala: int | N
         if y <= py0 + (sp.largura - c) * kp + 1e-6:
             pb.linha(p, "ARMADURA", (px0 + c * kp, y), (px0 + min(Ltot * kp, 150) - c * kp, y))
     pb.texto(p, px0, py0 - 8, f"PLANTA (largura {pb.cm(sp.largura)} cm)  esc. 1:{E}", 2.8)
-    pb.quadro_ferros(p, e.ferros, 20.0, 110.0, "QUADRO DE FERROS (CA-50)")
+    pb.quadro_ferros(p, e.ferros, 20.0, 110.0, "QUADRO DE FERROS (CA-50)", elem=e)
     pb.texto(p, 190, 90, f"Concreto fck = {sp.fck_MPa:g} MPa; h = {pb.cm(sp.h)} cm; cobrimento {c * 100:g} cm; cotas em cm.", 2.5)
     pb.texto(p, 190, 85, "Armadura principal ancorada com 10φ além dos apoios; distribuição sobre a principal.", 2.5)
     pb.carimbo(p, W, "EstrutCALC — Escada", [f"{sp.nome}: L = {Ltot:g} m, largura {pb.cm(sp.largura)} cm, h = {pb.cm(sp.h)} cm"], E, papel)

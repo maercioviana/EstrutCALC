@@ -133,7 +133,7 @@ def test_ferramenta_com_cliques_reais_ortogonal_livre_e_desfazer(pan, qtbot):
     assert pan.modelo.eixos[2].direcao == "livre"
 
 
-def test_ferramenta_avisa_e_mantem_o_primeiro_ponto(pan):
+def test_ferramenta_avisa_mantem_o_primeiro_ponto_e_esc_volta_a_seta(pan):
     pan.definir_ferramenta(EIXO)
     pan.chk_ortho.setChecked(False)
     pan.clicar(1.5, 2.8)
@@ -143,7 +143,7 @@ def test_ferramenta_avisa_e_mantem_o_primeiro_ponto(pan):
     assert pan._pendente is not None and not pan.modelo.eixos
     pan.mover_cursor(1.5, 2.8)
     pan.tecla("esc")
-    assert pan._pendente is None and pan.ferramenta == EIXO
+    assert pan._pendente is None and pan.ferramenta == "Selecionar"
 
 
 def test_sem_base_nao_ativa(pan):

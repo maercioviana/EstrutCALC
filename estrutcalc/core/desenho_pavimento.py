@@ -1,8 +1,15 @@
 """Desenhos do edifício: planta do pavimento, perspectiva isométrica (projeção ortogonal) e planta das fundações. matplotlib."""
-from matplotlib.patches import Rectangle
+from matplotlib.patches import Polygon, Rectangle
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 
-from estrutcalc.core.pavimento import Edificio, eixo_viga, extremos_viga
+from estrutcalc.core.pavimento import (
+    Edificio,
+    cantos_pilar,
+    cantos_retangulo,
+    eixo_viga,
+    extremos_viga,
+    limites_pilar,
+)
 
 COR = {"pilar": "#44546a", "viga": "#d98c3a", "laje": "#c9d3dc", "fundacao": "#8fbf8f"}
 COR_FUNDACAO = {"sapata isolada": "#8fbf8f", "sapata associada": "#6fa8dc", "sapata de divisa + viga de equilíbrio": "#e6b85c",
@@ -20,10 +27,14 @@ def cor_aproveitamento(u: float, ok: bool = True) -> str:
     return "#%02x%02x%02x" % (int(60 + 180 * r), int(60 + 150 * g), 70)
 
 
+def faces_prisma(pts, z0, z1):
+    """Faces do sólido vertical de base `pts` (4 cantos em planta): 6 faces."""
+    lados = [[(*a, z0), (*b, z0), (*b, z1), (*a, z1)] for a, b in zip(pts, pts[1:] + pts[:1])]
+    return [[(*p, z0) for p in pts], [(*p, z1) for p in pts], *lados]
+
+
 def _faces(x0, y0, z0, x1, y1, z1):
-    return [[(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0)], [(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)],
-            [(x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1)], [(x0, y1, z0), (x1, y1, z0), (x1, y1, z1), (x0, y1, z1)],
-            [(x0, y0, z0), (x0, y1, z0), (x0, y1, z1), (x0, y0, z1)], [(x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (x1, y0, z1)]]
+    return faces_prisma([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], z0, z1)
 
 
 def desenhar_planta(ax, ed: Edificio, selecao: str | None = None, destaques: dict | None = None) -> None:
@@ -43,8 +54,8 @@ def desenhar_planta(ax, ed: Edificio, selecao: str | None = None, destaques: dic
         ax.text((a.x + b.x) / 2, (a.y + b.y) / 2, v.nome, fontsize=6, ha="center", va="bottom", color="#7a4a10")
     for p in ed.pilares:
         cor = "#e8590c" if p.nome == selecao else destaques.get(p.nome, COR["pilar"])
-        ax.add_patch(Rectangle((p.x - p.bx / 2, p.y - p.by / 2), p.bx, p.by, facecolor=cor, edgecolor="black", lw=0.6, zorder=5))
-        ax.text(p.x, p.y + p.by / 2 + 0.08, p.nome + (f" [{p.divisa}]" if p.divisa else ""), fontsize=6.5, ha="center", va="bottom", zorder=6)
+        ax.add_patch(Polygon(cantos_pilar(p), facecolor=cor, edgecolor="black", lw=0.6, zorder=5))
+        ax.text(p.x, limites_pilar(p)[3] + 0.08, p.nome + (f" [{p.divisa}]" if p.divisa else ""), fontsize=6.5, ha="center", va="bottom", zorder=6)
     xs = [p.x for p in ed.pilares] or [0.0]
     ys = [p.y for p in ed.pilares] or [0.0]
     ax.set_xlim(min(xs) - 1.0, max(xs) + 1.0)
@@ -67,7 +78,7 @@ def desenhar_isometrica(ax, ed: Edificio, resultado=None, por_aproveitamento: bo
     for k in range(1, ed.n_pavimentos + 1):
         z0, z1 = (k - 1) * pe, k * pe
         for p in ed.pilares:
-            grupos["pilar"][0].extend(_faces(p.x - p.bx / 2, p.y - p.by / 2, z0, p.x + p.bx / 2, p.y + p.by / 2, z1))
+            grupos["pilar"][0].extend(faces_prisma(cantos_pilar(p), z0, z1))
             grupos["pilar"][1].extend([util.get(f"{p.nome}@{k}", COR["pilar"])] * 6)
         for v in ed.vigas:
             try:
@@ -112,12 +123,13 @@ def desenhar_fundacoes(ax, ed: Edificio, fundacoes: list) -> None:
     for f in fundacoes:
         cor = COR_FUNDACAO.get(f.tipo, COR["fundacao"])
         for (x0, y0, x1, y1) in f.retangulos:
-            ax.add_patch(Rectangle((x0, y0), x1 - x0, y1 - y0, facecolor=cor if f.ok else "#f4b6b6", edgecolor="black", lw=0.7, alpha=0.85))
+            ax.add_patch(Polygon(cantos_retangulo((x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0, f.ang), facecolor=cor if f.ok else "#f4b6b6",
+                                 edgecolor="black", lw=0.7, alpha=0.85))
         if f.retangulos:
             x0, y0, x1, y1 = f.retangulos[0]
             ax.text((x0 + x1) / 2, y0, f.tipo.split(" +")[0][:14], fontsize=5.5, ha="center", va="top")
     for p in ed.pilares:
-        ax.add_patch(Rectangle((p.x - p.bx / 2, p.y - p.by / 2), p.bx, p.by, facecolor=COR["pilar"], edgecolor="black", zorder=5))
+        ax.add_patch(Polygon(cantos_pilar(p), facecolor=COR["pilar"], edgecolor="black", zorder=5))
         ax.text(p.x, p.y, p.nome, fontsize=6, color="white", ha="center", va="center", zorder=6)
     xs = [p.x for p in ed.pilares] + [r[0] for f in fundacoes for r in f.retangulos] + [r[2] for f in fundacoes for r in f.retangulos]
     ys = [p.y for p in ed.pilares] + [r[1] for f in fundacoes for r in f.retangulos] + [r[3] for f in fundacoes for r in f.retangulos]

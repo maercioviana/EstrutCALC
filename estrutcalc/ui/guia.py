@@ -80,8 +80,8 @@ PASSOS = (
     Passo("eixos", "Lançar os eixos", "Clique dentro de uma parede e depois num segundo ponto: o eixo sai pelo centro da parede. Com Ortogonal (F8) ligado ele é "
           "vertical ou horizontal; desligado, liga os dois centros em qualquer ângulo. Lance ao menos dois eixos que se cruzem. Sem planta, digite os "
           "vãos da grade.", "Lançar eixos", _lancar_eixos, _eixos_prontos),
-    Passo("pilares", "Lançar os pilares", "Defina a seção (bx × by) no painel e clique nos cruzamentos dos eixos. São necessários ao menos quatro. As vigas só "
-          "ligam pilares alinhados em x ou y.", "Lançar pilares", _ferramenta("Pilar"), _pilares_prontos),
+    Passo("pilares", "Lançar os pilares", "Defina a seção (bx × by) e o giro no painel e clique nos cruzamentos dos eixos. São necessários ao menos quatro. O botão "
+          "direito encerra e devolve a seta: duplo clique num elemento edita. As vigas só ligam pilares alinhados em x ou y.", "Lançar pilares", _ferramenta("Pilar"), _pilares_prontos),
     Passo("vigas", "Lançar as vigas", "Clique nos pilares em sequência; o botão direito encerra. Marque “com alvenaria em cima” onde houver parede. O passo fecha "
           "quando todo pilar recebe uma viga.", "Lançar vigas", _ferramenta("Viga"), _vigas_prontas),
     Passo("lajes", "Lançar as lajes", "Clique em dois cantos opostos de cada painel. A laje precisa de viga nas quatro bordas.",
@@ -90,12 +90,12 @@ PASSOS = (
           "pavimento, confira os dados dele e marque a caixa.", "Abrir pavimentos", _aba(1), lambda j: len(_modelo(j).pavimentos) > 1, manual=True),
     Passo("dados", "Conferir materiais e solo", "Confira fck, classe de agressividade, peso da alvenaria, tensão admissível do solo ou os dados das estacas. Os "
           "valores iniciais são só exemplos: use os do seu projeto e da sondagem.", "Abrir dados gerais", _aba(3), manual=True),
-    Passo("verificar", "Verificar o modelo", "Aponta pilar que não desce, laje sem viga e lajes sobrepostas. Clique num aviso para ir ao elemento. O passo fecha "
-          "quando não resta nenhum erro.", "Verificar modelo", lambda j: j.painel_lancamento.verificar(), _sem_erros),
+    Passo("verificar", "Verificar o modelo", "Aponta pilar que não desce, laje sem viga e lajes sobrepostas. Clique num aviso para ir ao elemento. “Corrigir "
+          "problemas” propõe consertos e só aplica os que você autorizar. Confira também as Vistas. O passo fecha quando não resta nenhum erro.", "Verificar modelo", lambda j: j.painel_lancamento.verificar(), _sem_erros),
     Passo("calcular", "Calcular a estrutura", "Faz a descida de cargas e dimensiona lajes, vigas, pilares e fundações. O que não atende aparece em vermelho: aumente a "
           "seção e calcule de novo. O passo fecha quando todos os elementos atendem.", "Calcular (F5)", lambda j: j.calcular_lancamento(),
           lambda j: j.resultado_lancamento is not None and all(e.ok for e in j.resultado_lancamento.elementos)),
-    Passo("memoria", "Gerar a memória de cálculo", "PDF com as verificações de cada elemento e o item da norma. O programa é um apoio: a conferência e a "
+    Passo("memoria", "Gerar a memória de cálculo", "PDF com as verificações de cada elemento e o item da norma. Para mudar as barras antes, use Edifício → Editar barras. O programa é um apoio: a conferência e a "
           "responsabilidade técnica são do engenheiro.", "Gerar memória (PDF)…", lambda j: j._dialogo_memoria_lancamento()),
     Passo("materiais", "Gerar a lista de materiais", "Aço por bitola, concreto e fôrma de toda a estrutura calculada. Também sai em Excel, pelo menu Relatório.",
           "Gerar lista (PDF)…", lambda j: j._dialogo_materiais("pdf")),

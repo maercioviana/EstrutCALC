@@ -76,7 +76,7 @@ class ControladorEdificio:
         ed, melhor, dm = self.p.ed, None, tol
         cand = []
         for q in ed.pilares:
-            cand += [((q.x, q.y), "centro")] + [((q.x + sx * q.bx / 2, q.y + sy * q.by / 2), "fim") for sx in (-1, 1) for sy in (-1, 1)]
+            cand += [((q.x, q.y), "centro")] + [(c, "fim") for c in pv.cantos_pilar(q)]
         for v in ed.vigas:
             try:
                 a, b = pv.extremos_viga(ed, v)

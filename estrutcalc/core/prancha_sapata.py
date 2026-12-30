@@ -1,9 +1,25 @@
 """Prancha da sapata isolada (planta, cortes, quadro de ferros e carimbo), sobre a base comum das pranchas."""
 from estrutcalc.core.calculo_sapata import ResultadoSapata
 from estrutcalc.core.ferro import Ferro
-from estrutcalc.core.prancha_base import (AVISO, CAMADAS, PAPEIS, Prim, carimbo, circulo, cm, cota_h, cota_v,  # noqa: F401
-                                          empacotar, escolher_escala as _escolher, linha, nova_prancha, polilinha,
-                                          quadro_ferros, retangulo, texto)
+from estrutcalc.core.prancha_base import (  # noqa: F401
+    AVISO,
+    CAMADAS,
+    PAPEIS,
+    Prim,
+    carimbo,
+    circulo,
+    cm,
+    cota_h,
+    cota_v,
+    empacotar,
+    linha,
+    nova_prancha,
+    polilinha,
+    quadro_ferros,
+    retangulo,
+    texto,
+)
+from estrutcalc.core.prancha_base import escolher_escala as _escolher
 
 ESCALAS = (10, 20, 25, 30, 50, 75, 100)
 LIMITE_DESENHO_MM = 110.0           # lado máximo da sapata no papel
@@ -37,6 +53,10 @@ def _corte(p, cx, base, L, ap, h, c, k, longa, cruz, z_longa, z_cruz, titulo):
 
 
 def montar_prancha(r: ResultadoSapata, papel: str = "A3", escala: int | None = None) -> dict:
+    from estrutcalc.core.elemento_sapata import (
+        elemento_sapata,  # aqui para não importar em círculo
+    )
+    elem = elemento_sapata(r)
     p, W, H = nova_prancha(papel)
     E = escala or escolher_escala(r)
     k = 1000.0 / E
@@ -64,8 +84,8 @@ def montar_prancha(r: ResultadoSapata, papel: str = "A3", escala: int | None = N
     cota_h(p, x0, x0 + r.A * k, y0 - 14, cm(r.A))
     cota_v(p, y0, y0 + r.B * k, x0 + r.A * k + 12, cm(r.B))
     cota_h(p, cx - sp.ap * k / 2, cx + sp.ap * k / 2, y0 + r.B * k + 12, cm(sp.ap))
-    texto(p, x0, y0 + r.B * k + 18, f"N1 {nx['n']} φ {nx['bitola_mm']:g} c/ {nx['espac'] * 100:.1f}", 2.5)
-    texto(p, x0, y0 + r.B * k + 22, f"N2 {ny['n']} φ {ny['bitola_mm']:g} c/ {ny['espac'] * 100:.1f}", 2.5)
+    texto(p, x0, y0 + r.B * k + 18, elem.rotulo("N1", f"N1 {nx['n']} φ {nx['bitola_mm']:g} c/ {nx['espac'] * 100:.1f}"), 2.5)
+    texto(p, x0, y0 + r.B * k + 22, elem.rotulo("N2", f"N2 {ny['n']} φ {ny['bitola_mm']:g} c/ {ny['espac'] * 100:.1f}"), 2.5)
     texto(p, x0, y0 - 26, f"PLANTA  esc. 1:{E}", 3.0)
 
     # ---- cortes (N1 em baixo, N2 sobre N1)
@@ -76,8 +96,8 @@ def montar_prancha(r: ResultadoSapata, papel: str = "A3", escala: int | None = N
     _corte(p, 335.0, base, r.B, sp.bp, r.h, c, k, ny, nx, z2, z1, f"CORTE B-B  esc. 1:{E}")
 
     # ---- quadro de ferros e notas
-    ferros = ferros_sapata(r)
-    quadro_ferros(p, ferros, 20.0, 118.0, "QUADRO DE FERROS (CA-%d)" % round(sp.fyk_MPa / 10))
+    ferros = elem.ferros
+    quadro_ferros(p, ferros, 20.0, 118.0, "QUADRO DE FERROS (CA-%d)" % round(sp.fyk_MPa / 10), elem=elem)
     texto(p, 20, 75, f"Concreto fck = {sp.fck_MPa:g} MPa; cobrimento {c * 100:g} cm; cotas em cm.", 2.5)
     texto(p, 20, 70, "Barras com ganchos verticais nas pontas; N1 apoiada sobre o fundo, N2 sobre N1.", 2.5)
     texto(p, 20, 65, f"Sapata {'rígida' if r.rigida else 'flexível'}; carga característica Nk = {sp.nk / 1e3:g} kN.", 2.5)

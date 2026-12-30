@@ -21,7 +21,7 @@ def test_abas_e_menu(janela):
     for t in TIPOS.values():
         assert t.rotulo in abas
     menu = next(m for m in janela.menuBar().actions() if m.text().replace("&", "") == "Fundações").menu()
-    assert len(menu.actions()) == 3 * sum(1 for t in TIPOS.values() if t.grupo == "fundacoes")
+    assert len(menu.actions()) == 2 + 3 * sum(1 for t in TIPOS.values() if t.grupo == "fundacoes")
 
 
 @pytest.mark.parametrize("tipo", list(TIPOS))

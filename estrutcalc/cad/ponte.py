@@ -1,6 +1,7 @@
 """Ponte entre o desenho 2D livre e o pavimento do edifício: exporta a planta estrutural como desenho CAD e converte um desenho em pavimento."""
 from dataclasses import replace
 
+from estrutcalc.cad import geom as g
 from estrutcalc.cad.modelo import Desenho, Linha, Polilinha
 from estrutcalc.core import pavimento as pv
 
@@ -30,9 +31,13 @@ def pavimento_para_desenho(ed: pv.Edificio) -> Desenho:
         d.definir_camada_ativa("VIGAS")
     d.definir_camada_ativa("PILARES")
     for p in ed.pilares:
-        d.retangulo((p.x - p.bx / 2, p.y - p.by / 2), (p.x + p.bx / 2, p.y + p.by / 2))
+        if p.ang:
+            d.polilinha(pv.cantos_pilar(p), fechada=True)
+        else:
+            d.retangulo((p.x - p.bx / 2, p.y - p.by / 2), (p.x + p.bx / 2, p.y + p.by / 2))
         d.definir_camada_ativa("TEXTOS")
-        d.texto((p.x + p.bx / 2 + 0.05, p.y + p.by / 2 + 0.05), p.nome, 0.2)
+        _, _, x1, y1 = pv.limites_pilar(p)
+        d.texto((x1 + 0.05, y1 + 0.05), p.nome, 0.2)
         d.definir_camada_ativa("PILARES")
     d.definir_camada_ativa("0")
     d._passado.clear()
@@ -50,6 +55,18 @@ def _retangulo(e):
     return xs[0], ys[0], xs[1], ys[1]
 
 
+def _pilar_girado(e):
+    """(x, y, bx, by, ang) se a polilinha for um retângulo fechado inclinado; senão None."""
+    if not (isinstance(e, Polilinha) and e.fechada and len(e.pts) == 4):
+        return None
+    a, b, c, d = e.pts
+    bx, by = g.dist(a, b), g.dist(b, c)
+    if min(bx, by) < 0.01 or g.dist(g.soma(a, c), g.soma(b, d)) > 0.002 or abs(g.dist(a, c) - g.dist(b, d)) > 0.002:
+        return None                                    # as diagonais de um retângulo se cortam no meio e são iguais
+    x, y = g.ponto_medio(a, c)
+    return round(x, 4), round(y, 4), round(bx, 4), round(by, 4), round(g.angulo(a, b) % 180, 2)
+
+
 def _camada_contem(e, chave: str) -> bool:
     return chave in e.camada.lower()
 
@@ -61,6 +78,9 @@ def desenho_para_pavimento(d: Desenho, base: pv.Edificio | None = None) -> tuple
     for e in d.entidades.values():
         r = _retangulo(e)
         if r is None:
+            girado = _pilar_girado(e) if _camada_contem(e, "pilar") else None
+            if girado:
+                ed.pilares.append(pv.PilarP(f"P{len(ed.pilares) + 1}", *girado[:4], ang=girado[4]))
             continue
         x0, y0, x1, y1 = r
         if _camada_contem(e, "pilar"):
@@ -73,8 +93,7 @@ def desenho_para_pavimento(d: Desenho, base: pv.Edificio | None = None) -> tuple
     def pilar_em(pt):
         melhor, dm = None, float("inf")
         for p in ed.pilares:
-            dx, dy = abs(pt[0] - p.x) - p.bx / 2, abs(pt[1] - p.y) - p.by / 2
-            dist = max(dx, dy, 0.0)
+            dist = pv.distancia_pilar(p, *pt)
             if dist < dm and dist <= 0.15:
                 melhor, dm = p, dist
         return melhor

@@ -1,6 +1,6 @@
 """Área de lançamento: começa em branco; importa uma base DWG/DXF ou lança do zero eixos, pavimentos, pilares, vigas e lajes."""
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog, QFormLayout, QFrame, QGridLayout,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QFrame, QGridLayout,
                                QGroupBox, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QPushButton,
                                QScrollArea, QSlider, QSplitter, QTabWidget, QVBoxLayout, QWidget)
 
@@ -8,30 +8,26 @@ from estrutcalc.cad import base as cad_base
 from estrutcalc.cad import geom as g
 from estrutcalc.cad.dxf_io import UNIDADES
 from estrutcalc.cad.modelo import Desenho
+from estrutcalc.core import correcoes as cr
 from estrutcalc.core import modelo_estrutural as me
 from estrutcalc.core import pavimento as pv
 from estrutcalc.core.desenho_pavimento import cor_aproveitamento
 from estrutcalc.design.fundacoes2 import TIPOS_ESTACA
+from estrutcalc.ui.dialogos_lancamento import DialogoCorrecoes, DialogoElemento, campo as _spin
 from estrutcalc.ui.tela_planta import TelaPlanta
 
 FERRAMENTAS = ("Selecionar", "Pilar", "Viga", "Laje", "Apagar")
 EIXO = "Eixo por parede"
+CORTE = "Corte"
 DICAS = {EIXO: "clique dentro de uma parede e depois num segundo ponto. Ortogonal (F8) ligado: vertical ou horizontal; desligado: liga os dois centros.",
-         "Selecionar": "clique num elemento (Shift soma à seleção).", "Pilar": "clique onde ficará o pilar.",
-         "Viga": "clique nos pilares em sequência; botão direito ou Esc encerra.", "Laje": "clique em dois cantos opostos.",
-         "Apagar": "clique no elemento a apagar.", "Calibrar": "clique em dois pontos da base com distância conhecida.",
+         CORTE: "clique em dois pontos por onde o corte passa.",
+         "Selecionar": "clique num elemento (Shift soma à seleção); duplo clique edita.",
+         "Pilar": "clique onde ficará o pilar; botão direito ou Esc encerra.",
+         "Viga": "clique nos pilares em sequência; botão direito ou Esc encerra.", "Laje": "clique em dois cantos opostos; botão direito ou Esc encerra.",
+         "Apagar": "clique no elemento a apagar; botão direito ou Esc encerra.", "Calibrar": "clique em dois pontos da base com distância conhecida.",
          "Alinhar": "clique em dois pontos da base que devem ficar na horizontal ou na vertical."}
 TOL_ALINHAMENTO_PILAR = 0.05        # pilar clicado quase na linha de outro (ou de um eixo) é alinhado a ele
 HISTORICO = 100
-
-
-def _spin(minimo, maximo, valor, casas=2, passo=1.0):
-    s = QDoubleSpinBox()
-    s.setRange(minimo, maximo)
-    s.setDecimals(casas)
-    s.setSingleStep(passo)
-    s.setValue(valor)
-    return s
 
 
 def _numeros(texto: str) -> list:
@@ -104,6 +100,8 @@ class PainelLancamento(QWidget):
     erro = Signal(str)
     atualizado = Signal()                         # qualquer redesenho: o guia confere os passos
     base_calibrada = Signal()
+    corte_definido = Signal(tuple, tuple)
+    vistas_pedido = Signal()
 
     def __init__(self):
         super().__init__()
@@ -124,6 +122,7 @@ class PainelLancamento(QWidget):
 
         self.tela = TelaPlanta()
         self.tela.clicado.connect(self.clicar)
+        self.tela.duplo_clique.connect(self.editar_no_ponto)
         self.tela.movido.connect(self.mover_cursor)
         self.tela.tecla.connect(self.tecla)
 
@@ -244,6 +243,9 @@ class PainelLancamento(QWidget):
         self.campo_hl = _spin(6, 40, 10, 0)
         self.chk_alvenaria = QCheckBox("com alvenaria em cima")
         f.addRow("Pilar bx × by", _linha(self.campo_bx, "×", self.campo_by))
+        self.campo_ang = _spin(-180, 180, 0, 1, 5)
+        self.campo_ang.setToolTip("Sentido anti-horário. Vale para os próximos pilares e, com “Aplicar seções”, para os selecionados. 90° troca bx e by.")
+        f.addRow("Giro do pilar (°)", self.campo_ang)
         f.addRow("Viga b × h", _linha(self.campo_bv, "×", self.campo_hv))
         f.addRow("", self.chk_alvenaria)
         f.addRow("Laje: espessura", self.campo_hl)
@@ -252,7 +254,7 @@ class PainelLancamento(QWidget):
         f.addRow(self.rotulo_selecao)
         self.botao_aplicar = _botao("Aplicar seções à seleção", self.aplicar_secoes)
         f.addRow(self.botao_aplicar)
-        self.botao_girar = _botao("Girar pilares selecionados (troca bx/by)", self.girar_pilares)
+        self.botao_girar = _botao("Girar pilares selecionados 90°", self.girar_pilares)
         f.addRow(self.botao_girar)
         self.campo_px, self.campo_py = _spin(-10000, 10000, 0, 3, 0.05), _spin(-10000, 10000, 0, 3, 0.05)
         self.linha_posicao = _linha("x", self.campo_px, "y", self.campo_py, _botao("Mover", self.mover_selecionado))
@@ -260,6 +262,8 @@ class PainelLancamento(QWidget):
         v.addWidget(caixa)
 
         _botao("Verificar modelo", self.verificar, v)
+        _botao("Corrigir problemas (pede sua autorização)…", self.dialogo_correcoes, v)
+        _botao("Vistas: 3D, elevações e corte", self.vistas_pedido.emit, v)
         _botao("Calcular estrutura (F5)", self.calcular_pedido.emit, v)
         v.addStretch(1)
         return w
@@ -398,6 +402,7 @@ class PainelLancamento(QWidget):
         self.ferramenta, self._pendente = nome, None
         for n, b in self.botoes.items():
             b.setChecked(n == nome)
+        self.tela.setCursor(Qt.ArrowCursor if nome == "Selecionar" else Qt.CrossCursor)
         self.tela.previa((0, 0))
         self.avisar(f"{nome}: {DICAS[nome]}")
 
@@ -514,7 +519,7 @@ class PainelLancamento(QWidget):
             return
         self._pendente = None
         if self._editar(lambda: me.adicionar_eixo(self.modelo, eixo, self.combo_sequencia.currentData())):
-            self.avisar(f"Eixo {eixo.nome} criado; clique na próxima parede ou escolha outra ferramenta.")
+            self.avisar(f"Eixo {eixo.nome} criado; clique na próxima parede; botão direito ou Esc encerra.")
 
     def _previa_eixo(self, x: float, y: float) -> None:
         try:
@@ -565,13 +570,15 @@ class PainelLancamento(QWidget):
         base = self._base_do_elastico()
         p, tipo = self.tela.ponto_efetivo((x, y), base)
         self.rotulo_coord.setText(f"x = {p[0]:.3f}   y = {p[1]:.3f} m")
-        self.tela.previa(p, tipo if self.ferramenta not in ("Selecionar", "Apagar") else None, base, self.ferramenta == "Laje")
+        contorno = None
+        if self.ferramenta == "Pilar":
+            contorno = pv.cantos_retangulo(*p, self.campo_bx.value() / 100, self.campo_by.value() / 100, self.campo_ang.value())
+        self.tela.previa(p, tipo if self.ferramenta not in ("Selecionar", "Apagar") else None, base, self.ferramenta == "Laje", contorno)
 
     def tecla(self, nome: str) -> None:
         if nome == "esc":
-            self._pendente = None
             self.selecao = []
-            self.definir_ferramenta(self.ferramenta if self.ferramenta not in ("Calibrar", "Alinhar") else "Selecionar")
+            self.definir_ferramenta("Selecionar")              # terminou o comando: a seta de edição fica disponível
             self._atualizar_tudo()
         elif nome == "delete":
             self.apagar_selecao()
@@ -606,8 +613,21 @@ class PainelLancamento(QWidget):
             self._lancar_viga(x, y, p)
         elif f == "Laje":
             self._lancar_laje(p)
+        elif f == CORTE:
+            self._lancar_corte(p)
         else:
             self._ajustar_base(p)
+
+    def _lancar_corte(self, p) -> None:
+        if self._pendente is None:
+            self._pendente = p
+            self.avisar("Corte: clique no segundo ponto.")
+        elif g.dist(self._pendente, p) < 0.10:
+            self.avisar("Os dois pontos do corte estão muito próximos: clique mais longe.")
+        else:
+            a = self._pendente
+            self.definir_ferramenta("Selecionar")
+            self.corte_definido.emit(a, p)
 
     def _alinhado(self, valor: float, direcao: str) -> float:
         cand = [e.pos for e in self.modelo.eixos if e.direcao == direcao]
@@ -619,8 +639,8 @@ class PainelLancamento(QWidget):
         if not exato:                                          # sobre um eixo inclinado, alinhar tiraria o pilar do eixo
             x, y = self._alinhado(x, "x"), self._alinhado(y, "y")
         bx, by = self.campo_bx.value() / 100, self.campo_by.value() / 100
-        criado = []
-        if self._editar(lambda: criado.append(me.adicionar_pilar(self.modelo, self.atual, x, y, bx, by))):
+        criado, ang = [], self.campo_ang.value()
+        if self._editar(lambda: criado.append(me.adicionar_pilar(self.modelo, self.atual, x, y, bx, by, ang))):
             self.avisar(f"Pilar {criado[0].nome} em ({criado[0].x:g}; {criado[0].y:g}) m.")
 
     def _lancar_viga(self, x: float, y: float, p) -> None:
@@ -671,6 +691,7 @@ class PainelLancamento(QWidget):
         if isinstance(e, pv.PilarP):
             self.campo_bx.setValue(e.bx * 100)
             self.campo_by.setValue(e.by * 100)
+            self.campo_ang.setValue(e.ang)
             self.campo_px.setValue(e.x)
             self.campo_py.setValue(e.y)
         elif isinstance(e, pv.VigaP):
@@ -685,15 +706,16 @@ class PainelLancamento(QWidget):
 
     def aplicar_secoes(self) -> None:
         valores = (self.campo_bx.value() / 100, self.campo_by.value() / 100, self.campo_bv.value() / 100, self.campo_hv.value() / 100,
-                   self.chk_alvenaria.isChecked(), self.campo_hl.value() / 100)
+                   self.chk_alvenaria.isChecked(), self.campo_hl.value() / 100, self.campo_ang.value())
         selecao = set(self.selecao)
 
         def f():
             pav = self.modelo.pavimentos[self.atual]
-            bx, by, bv, hv, alv, hl = valores
+            bx, by, bv, hv, alv, hl, ang = valores
             for p in pav.pilares:
                 if p.nome in selecao:
                     p.bx, p.by = bx, by
+                    pv.definir_giro(p, ang)
             for v in pav.vigas:
                 if v.nome in selecao:
                     v.b, v.h, v.alvenaria = bv, hv, alv
@@ -710,6 +732,34 @@ class PainelLancamento(QWidget):
                 if p.nome in selecao:
                     p.bx, p.by = p.by, p.bx
         self._editar(f)
+
+    def editar_no_ponto(self, x: float, y: float) -> None:
+        """Duplo clique com a seta: abre os dados do elemento sob o cursor."""
+        if self.ferramenta != "Selecionar" or not self.interativo:
+            return
+        alvo = pv.elemento_mais_proximo(self.modelo.planta(self.atual), x, y, self.tela.tol())
+        if alvo is None:
+            return
+        dialogo = DialogoElemento(self._elemento(alvo[1]), self)
+        if dialogo.exec() == QDialog.Accepted:
+            self.editar_elemento(alvo[1], dialogo.valores())
+
+    def _elemento(self, nome: str):
+        pav = self.modelo.pavimentos[self.atual]
+        return next(e for e in pav.pilares + pav.vigas + pav.lajes if e.nome == nome)
+
+    def editar_elemento(self, nome: str, valores: dict) -> bool:
+        def f():
+            v, e = dict(valores), self._elemento(nome)
+            if "x" in v:
+                x, y, ang = v.pop("x"), v.pop("y"), v.pop("ang")
+                if (x, y) != (e.x, e.y):
+                    me.mover_pilar(self.modelo, self.atual, nome, x, y)
+            for chave, valor in v.items():
+                setattr(e, chave, valor)
+            if isinstance(e, pv.PilarP):
+                pv.definir_giro(e, ang)
+        return self._editar(f)
 
     def mover_selecionado(self) -> None:
         if len(self.selecao) == 1:
@@ -865,6 +915,27 @@ class PainelLancamento(QWidget):
         graves = sum(a.grave for a in avisos)
         self.avisar("Modelo sem problemas encontrados." if not avisos else f"{graves} erro(s) e {len(avisos) - graves} aviso(s).")
         return avisos
+
+    def dialogo_correcoes(self) -> None:
+        propostas = cr.propor(self.modelo)
+        resolvidos = {(p.pavimento, p.elemento) for p in propostas}
+        sem = [a.texto for a in self.verificar() if (a.pavimento, a.elemento) not in resolvidos]
+        if not propostas and not sem:
+            self.avisar("Nenhum problema encontrado: não há o que corrigir.")
+            return
+        dialogo = DialogoCorrecoes(propostas, sem, self)
+        if dialogo.exec() == QDialog.Accepted:
+            self.aplicar_correcoes(dialogo.marcadas())
+
+    def aplicar_correcoes(self, propostas: list) -> None:
+        """Aplica só as propostas autorizadas, num único passo de desfazer."""
+        novo, falhas = cr.aplicar(self.modelo, propostas)
+
+        def f():
+            self.modelo = novo
+        self._editar(f)
+        self.verificar()
+        self.avisar(f"{len(propostas) - len(falhas)} correção(ões) aplicada(s); Ctrl+Z desfaz." + "".join(f" Não aplicada: {t}" for t in falhas))
 
     def definir_resultado(self, res) -> None:
         self.resultado = res

@@ -8,12 +8,17 @@ os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import ezdxf
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication
 
+from estrutcalc.core import correcoes as cr
+from estrutcalc.ui.dialogos_lancamento import DialogoCorrecoes
 from estrutcalc.ui.janela import JanelaPrincipal
+from estrutcalc.ui.janela_barras import JanelaBarras
 from estrutcalc.ui.painel_lancamento import EIXO
 
 DOCS = os.path.dirname(os.path.abspath(__file__))
+EXTRAS = [("Elevação frontal", "frontal")]                # só para conferência, vão para a pasta temporária
 
 
 def planta_exemplo(caminho):
@@ -67,8 +72,8 @@ def main():
     pan.definir_ferramenta("Pilar")
     for p in pontos:
         pan.clicar(*p)
-    pan.definir_ferramenta("Viga")
     for linha in ([0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8]):
+        pan.definir_ferramenta("Viga")               # Esc encerra o comando a cada alinhamento
         for i in linha:
             pan.clicar(*pontos[i])
         pan.tecla("esc")
@@ -82,6 +87,30 @@ def main():
     app.processEvents()
     pan.tela.zoom_extensao()
     j.grab().save(os.path.join(DOCS, "captura-lancamento.png"))
+    v = j.painel_vistas
+    pan.modelo.pavimentos[0].pilares[4].ang = pan.modelo.pavimentos[1].pilares[4].ang = 30
+    j.mostrar_vistas()
+    for nome, arq in (("3D", "vistas"), *EXTRAS):
+        v.combo.setCurrentText(nome)
+        app.processEvents()
+        j.grab().save(os.path.join(DOCS if arq == "vistas" else tempfile.gettempdir(), f"captura-{arq}.png"))
+    v.definir_corte((-1, 2), (10, 2))
+    app.processEvents()
+    j.grab().save(os.path.join(tempfile.gettempdir(), "captura-corte.png"))
+    itens = j.itens_barras()
+    d = JanelaBarras(itens, {})
+    d.combo.setCurrentIndex(next(i for i, it in enumerate(itens) if "viga" in it.titulo))
+    d.tabela.cellWidget(0, 2).setValue(max(1, d.item.calculados[0].n - 1))
+    d.show()
+    app.processEvents()
+    d.grab().save(os.path.join(DOCS, "captura-barras.png"))
+    pan.modelo.pavimentos[0].vigas.pop()
+    pan.modelo.pavimentos[1].pilares[4].ang = 0
+    c = DialogoCorrecoes(cr.propor(pan.modelo), [])
+    c.lista.item(0).setCheckState(Qt.Checked)
+    c.show()
+    app.processEvents()
+    c.grab().save(os.path.join(DOCS, "captura-correcoes.png"))
     print(pan.rotulo_status.text())
     print(len(pan.modelo.pavimentos[0].pilares), len(pan.modelo.pavimentos[0].vigas), len(pan.modelo.pavimentos[0].lajes), [a.texto for a in pan.verificar()])
 

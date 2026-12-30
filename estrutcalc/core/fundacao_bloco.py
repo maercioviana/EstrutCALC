@@ -3,7 +3,7 @@ import math
 from dataclasses import dataclass, field
 
 from estrutcalc.core import prancha_base as pb
-from estrutcalc.core.ferro import ElementoDetalhado, Ferro
+from estrutcalc.core.ferro import ElementoDetalhado, Ferro, editavel
 from estrutcalc.design import fundacoes2 as f2
 from estrutcalc.design import sapata as s
 from estrutcalc.design.check import Check
@@ -212,6 +212,7 @@ def calcular_bloco(sp: BlocoEstacas) -> ResultadoBloco:
     return res
 
 
+@editavel
 def elemento_bloco(r: ResultadoBloco) -> ElementoDetalhado:
     sp, c = r.bloco, r.bloco.cobrimento
     gancho = max(r.h - 2 * c, 0.0)
@@ -278,8 +279,8 @@ def montar_prancha_bloco(r: ResultadoBloco, papel: str = "A3", escala: int | Non
     pb.cota_h(p, x0, x0 + A * k, y0 - 12, pb.cm(A))
     pb.cota_v(p, y0, y0 + B * k, x0 + A * k + 10, pb.cm(B))
     pb.texto(p, x0, y0 - 24, f"PLANTA  esc. 1:{E}", 3.0)
-    for i, f in enumerate(e.ferros):
-        pb.texto(p, x0, y0 + B * k + 8 + 5 * i, f"{f.pos}  {f.n} φ {f.bitola_mm:g}  C={f.comp:.2f} ({f.descricao})", 2.5)
+    for i, f in enumerate(e.desenho):
+        pb.texto(p, x0, y0 + B * k + 8 + 5 * i, e.rotulo(f.pos, f"{f.pos}  {f.n} φ {f.bitola_mm:g}  C={f.comp:.2f} ({f.descricao})"), 2.5)
     # corte A-A
     base = 175.0
     xa = 255.0
@@ -287,7 +288,7 @@ def montar_prancha_bloco(r: ResultadoBloco, papel: str = "A3", escala: int | Non
     pb.retangulo(p, "CONTORNO", xa - g["ap"] * k / 2, base + h * k, xa + g["ap"] * k / 2, base + h * k + 0.4 * k)
     for xe in sorted({round(x, 6) for x, _ in g["coords"]}):
         pb.retangulo(p, "CONTORNO", xa + (xe - diam / 2) * k, base - 0.25 * k, xa + (xe + diam / 2) * k, base, tracejado=True)
-    f1 = e.ferros[0]
+    f1 = e.desenho[0]
     zl = c + f1.bitola_mm / 2000
     gl = max(h - 2 * c, 0) * k
     pb.polilinha(p, "ARMADURA", [(xa - A * k / 2 + c * k, base + zl * k + gl), (xa - A * k / 2 + c * k, base + zl * k),
@@ -295,7 +296,7 @@ def montar_prancha_bloco(r: ResultadoBloco, papel: str = "A3", escala: int | Non
     pb.cota_h(p, xa - A * k / 2, xa + A * k / 2, base - 0.25 * k - 8, pb.cm(A))
     pb.cota_v(p, base, base + h * k, xa + A * k / 2 + 6, pb.cm(h))
     pb.texto(p, xa - A * k / 2, base - 0.25 * k - 18, f"CORTE A-A  esc. 1:{E}  ({n} estaca(s))", 3.0)
-    pb.quadro_ferros(p, e.ferros, 20.0, 118.0, "QUADRO DE FERROS (CA-50)")
+    pb.quadro_ferros(p, e.ferros, 20.0, 118.0, "QUADRO DE FERROS (CA-50)", elem=e)
     pb.texto(p, 190, 100, f"Concreto fck = {g['fck']:g} MPa; cobrimento {c * 100:g} cm; cotas em cm.", 2.5)
     pb.texto(p, 190, 95, f"Estacas φ {pb.cm(diam)} cm, e = {pb.cm(g['e'])} cm; tirantes com ganchos verticais.", 2.5)
     pb.carimbo(p, W, "EstrutCALC — Bloco sobre estacas", [f"{e.nome}: {pb.cm(A)} x {pb.cm(B)} x {pb.cm(h)} cm, {n} estaca(s)"], E, papel)

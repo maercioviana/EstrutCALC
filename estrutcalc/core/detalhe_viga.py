@@ -2,7 +2,7 @@
 import math
 
 from estrutcalc.core import prancha_base as pb
-from estrutcalc.core.ferro import ElementoDetalhado, Ferro
+from estrutcalc.core.ferro import ElementoDetalhado, Ferro, editavel
 from estrutcalc.design.sapata import ED_MEM  # noqa: F401  (etiqueta de memória, usada no ledger)
 
 BITOLAS_LONG = (10.0, 12.5, 16.0, 20.0, 25.0)
@@ -108,6 +108,7 @@ def _adotada(r, prefixo_grupo: str, trecho: str) -> float:
     return 0.0
 
 
+@editavel
 def detalhar_viga_resultado(p, r) -> ElementoDetalhado:
     """Detalha a viga de `Projeto` p a partir do `ResultadoCalculo` r (usa as armaduras adotadas dos Checks)."""
     s = p.secao
@@ -172,28 +173,28 @@ def montar_prancha_viga(elem: ElementoDetalhado, papel: str = "A3", escala: int 
     for x in xs:                                                              # apoios (triângulos)
         xa = x0 + x * k
         pb.polilinha(p, "CONTORNO", [(xa - 3, y0 - 5), (xa + 3, y0 - 5), (xa, y0)], fechada=True)
-    fp = elem.ferros[0]
+    fp = elem.desenho[0]
     zl = c + est["bitola_mm"] / 1000 + fp.bitola_mm / 2000
     gl = 12 * fp.bitola_mm / 1000
     pb.polilinha(p, "ARMADURA", [(x0 + c * k, y0 + (zl + gl) * k), (x0 + c * k, y0 + zl * k), (x0 + (L - c) * k, y0 + zl * k),
                                  (x0 + (L - c) * k, y0 + (zl + gl) * k)])
-    pb.texto(p, x0, y0 + h * k + 18, f"{fp.pos}  {fp.n} φ {fp.bitola_mm:g}  C={fp.comp:.2f}", 2.6)
+    pb.texto(p, x0, y0 + h * k + 18, elem.rotulo(fp.pos, f"{fp.pos}  {fp.n} φ {fp.bitola_mm:g}  C={fp.comp:.2f}"), 2.6)
     yt = y0 + (h - c - est["bitola_mm"] / 1000 - 0.003) * k
     pb.linha(p, "ARMADURA", (x0 + c * k, yt), (x0 + (L - c) * k, yt), tracejado=True)
-    porta = next(f for f in elem.ferros if f.descricao == "porta-estribos")
-    pb.texto(p, x0, y0 + h * k + 13, f"{porta.pos}  {porta.n} φ {porta.bitola_mm:g}  C={porta.comp:.2f} (porta-estribos)", 2.6)
-    negs = [f for f in elem.ferros if f.descricao.startswith("armadura negativa")]
+    porta = next(f for f in elem.desenho if f.descricao == "porta-estribos")
+    pb.texto(p, x0, y0 + h * k + 13, elem.rotulo(porta.pos, f"{porta.pos}  {porta.n} φ {porta.bitola_mm:g}  C={porta.comp:.2f} (porta-estribos)"), 2.6)
+    negs = [f for f in elem.desenho if f.descricao.startswith("armadura negativa")]
     for ng in g["neg_grupos"]:
         yn = y0 + (h - c - est["bitola_mm"] / 1000 - ng["bitola_mm"] / 2000 - 0.012) * k
         pb.linha(p, "ARMADURA", (x0 + (ng["x"] - ng["esq"]) * k, yn), (x0 + (ng["x"] + ng["dir"]) * k, yn))
     for i, f in enumerate(negs):
-        pb.texto(p, x0, y0 + h * k + 8 - 0 * i, f"{f.pos}  {f.n} φ {f.bitola_mm:g}  C={f.comp:.2f} (negativa)", 2.6)
+        pb.texto(p, x0, y0 + h * k + 8 - 0 * i, elem.rotulo(f.pos, f"{f.pos}  {f.n} φ {f.bitola_mm:g}  C={f.comp:.2f} (negativa)"), 2.6)
     for i in range(est["n"]):
         x = x0 + (c + i * est["s"]) * k
         if x <= x0 + (L - c) * k + 1e-6:
             pb.linha(p, "ARMADURA", (x, y0 + c * k), (x, y0 + (h - c) * k))
-    est_f = elem.ferros[-1]
-    pb.texto(p, x0, y0 - 14, f"{est_f.pos}  {est_f.n} φ {est_f.bitola_mm:g} c/ {est['s'] * 100:g}  C={est_f.comp:.2f}", 2.6)
+    est_f = elem.desenho[-1]
+    pb.texto(p, x0, y0 - 14, elem.rotulo(est_f.pos, f"{est_f.pos}  {est_f.n} φ {est_f.bitola_mm:g} c/ {est['s'] * 100:g}  C={est_f.comp:.2f}"), 2.6)
     pb.cota_h(p, x0, x0 + L * k, y0 - 22, pb.cm(L))
     for a, b_ in zip(xs, xs[1:]):
         pb.cota_h(p, x0 + a * k, x0 + b_ * k, y0 - 30, pb.cm(b_ - a))
@@ -203,7 +204,7 @@ def montar_prancha_viga(elem: ElementoDetalhado, papel: str = "A3", escala: int 
     ks = 1000.0 / Es
     _desenhar_secao(p, 80.0, 105.0, g, ks, elem.ferros)
     pb.texto(p, 55.0, 90.0, f"SEÇÃO  esc. 1:{Es}", 3.0)
-    pb.quadro_ferros(p, elem.ferros, 130.0, 160.0, "QUADRO DE FERROS (CA-50)")
+    pb.quadro_ferros(p, elem.ferros, 130.0, 160.0, "QUADRO DE FERROS (CA-50)", elem=elem)
     pb.texto(p, 20, 70, f"Concreto fck = {g['fck']:g} MPa; cobrimento {c * 100:g} cm; cotas em cm.", 2.5)
     pb.texto(p, 20, 65, "Estribos com espaçamento único (maior Vd); negativas 0,25·vão de cada lado do apoio.", 2.5)
     for i, a in enumerate(elem.avisos):

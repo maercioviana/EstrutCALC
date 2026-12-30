@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from estrutcalc.core import prancha_base as pb
-from estrutcalc.core.ferro import ElementoDetalhado, Ferro
+from estrutcalc.core.ferro import ElementoDetalhado, Ferro, editavel
 from estrutcalc.design import sapata as s
 from estrutcalc.design.check import Check
 from estrutcalc.design.detalhe_sapata import detalhar
@@ -181,6 +181,7 @@ def calcular_associada(sp: SapataAssociada) -> ResultadoAssociada:
                               barras["inferior"], barras["superior"], trans, util, g)
 
 
+@editavel
 def elemento_associada(r: ResultadoAssociada) -> ElementoDetalhado:
     sp, c = r.sapata, r.sapata.cobrimento
     ferros = [Ferro("N1", r.inferior["bitola_mm"], r.inferior["n"], r.inferior["comp_barra"], "longitudinal inferior"),
@@ -218,8 +219,8 @@ def montar_prancha_associada(r: ResultadoAssociada, papel: str = "A3", escala: i
     pb.cota_h(p, x0, x0 + A * k, y0 - 8, pb.cm(A))
     pb.cota_v(p, y0, y0 + B * k, x0 + A * k + 8, pb.cm(B))
     pb.texto(p, x0, y0 - 18, f"PLANTA  esc. 1:{E}", 3.0)
-    for i, f in enumerate(e.ferros):
-        pb.texto(p, x0, y0 + B * k + 8 + 5 * i, f"{f.pos}  {f.n} φ {f.bitola_mm:g}  C={f.comp:.2f} ({f.descricao})", 2.5)
+    for i, f in enumerate(e.desenho):
+        pb.texto(p, x0, y0 + B * k + 8 + 5 * i, e.rotulo(f.pos, f"{f.pos}  {f.n} φ {f.bitola_mm:g}  C={f.comp:.2f} ({f.descricao})"), 2.5)
     # corte longitudinal
     base = 140.0
     pb.retangulo(p, "CONTORNO", x0, base, x0 + A * k, base + h * k)
@@ -234,7 +235,7 @@ def montar_prancha_associada(r: ResultadoAssociada, papel: str = "A3", escala: i
                                  (x0 + (A - c) * k, base + z2 * k - gl)], tracejado=True)
     pb.cota_v(p, base, base + h * k, x0 + A * k + 8, pb.cm(h))
     pb.texto(p, x0, base - 10, f"CORTE LONGITUDINAL  esc. 1:{E}", 3.0)
-    pb.quadro_ferros(p, e.ferros, 20.0, 110.0, "QUADRO DE FERROS (CA-50)")
+    pb.quadro_ferros(p, e.ferros, 20.0, 110.0, "QUADRO DE FERROS (CA-50)", elem=e)
     pb.texto(p, 190, 90, f"Concreto fck = {g['fck']:g} MPa; cobrimento {c * 100:g} cm; cotas em cm.", 2.5)
     pb.texto(p, 190, 85, "N1 inferior (cheia) e N2 superior (tracejada), com ganchos verticais.", 2.5)
     pb.carimbo(p, W, "EstrutCALC — Sapata associada", [f"{e.nome}: {pb.cm(A)} x {pb.cm(B)} x {pb.cm(h)} cm"], E, papel)

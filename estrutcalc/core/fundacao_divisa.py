@@ -7,7 +7,7 @@ from estrutcalc.core.calculo import COBRIMENTO_CM, d_estimado
 from estrutcalc.core.calculo_sapata import ResultadoSapata, calcular_sapata
 from estrutcalc.core.detalhe_viga import _escolher_longitudinal, _estribos, detalhar_viga
 from estrutcalc.core.elemento_sapata import elemento_sapata
-from estrutcalc.core.ferro import ElementoDetalhado, Ferro
+from estrutcalc.core.ferro import ElementoDetalhado, Ferro, editavel
 from estrutcalc.core.sapata import Sapata
 from estrutcalc.design import sapata as s
 from estrutcalc.design.check import Check
@@ -155,6 +155,7 @@ def calcular_divisa(sp: SapataDivisa) -> ResultadoDivisa:
     return ResultadoDivisa(sp, B1, A1, e, r1, dn, res1, res2, hv, dv, md, vd, viga, util, g)
 
 
+@editavel
 def elemento_divisa(r: ResultadoDivisa) -> ElementoDetalhado:
     e1, e2 = elemento_sapata(r.s1), elemento_sapata(r.s2)
     ferros = []
@@ -192,9 +193,9 @@ def montar_prancha_divisa(r: ResultadoDivisa, papel: str = "A3", escala: int | N
             pb.linha(p, "ARMADURA", (x, yc - B_ * k / 2 + c * k), (x, yc + B_ * k / 2 - c * k), tracejado=True)
     pb.cota_h(p, x0, x0 + sp.ap1 * k / 2 + sp.dist * k, yc - r.A1 * k / 2 - 12, pb.cm(sp.dist + sp.ap1 / 2))
     pb.texto(p, x0, yc - r.A1 * k / 2 - 24, f"PLANTA  esc. 1:{E}  (viga de equilíbrio {pb.cm(sp.bv)} x {pb.cm(r.hv)} cm)", 3.0)
-    for i, f in enumerate(e.ferros):
-        pb.texto(p, 20, 150 - 4.2 * i, f"{f.pos}  {f.n} φ {f.bitola_mm:g}  C={f.comp:.2f}  ({f.descricao})", 2.2)
-    pb.quadro_ferros(p, e.ferros, 190.0, 125.0, "QUADRO DE FERROS (CA-50)")
+    for i, f in enumerate(e.desenho):
+        pb.texto(p, 20, 150 - 4.2 * i, e.rotulo(f.pos, f"{f.pos}  {f.n} φ {f.bitola_mm:g}  C={f.comp:.2f}  ({f.descricao})"), 2.2)
+    pb.quadro_ferros(p, e.ferros, 190.0, 125.0, "QUADRO DE FERROS (CA-50)", elem=e)
     pb.carimbo(p, W, "EstrutCALC — Sapata de divisa",
                [f"{sp.nome}: D {pb.cm(r.B1)}x{pb.cm(r.A1)} / I {pb.cm(r.s2.A)}x{pb.cm(r.s2.B)} cm, viga {pb.cm(sp.bv)}x{pb.cm(r.hv)} cm"], E, papel)
     return pb.empacotar(p, E, papel, W, H, e.ferros)

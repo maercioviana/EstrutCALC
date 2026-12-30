@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from estrutcalc.core import prancha_base as pb
-from estrutcalc.core.ferro import ElementoDetalhado, Ferro
+from estrutcalc.core.ferro import ElementoDetalhado, Ferro, editavel
 from estrutcalc.design import sapata as s
 from estrutcalc.design.check import Check
 from estrutcalc.design.flexao import dimensionar_flexao
@@ -158,6 +158,7 @@ def calcular_radier(sp: Radier) -> ResultadoRadier:
     return ResultadoRadier(sp, lx, ly, h, d, dict(fx, pos=px), dict(fy, pos=py_), sigma_max, w_max, mom, malhas, util, g)
 
 
+@editavel
 def elemento_radier(r: ResultadoRadier) -> ElementoDetalhado:
     sp, c = r.radier, r.radier.cobrimento
     gancho = max(r.h - 2 * c, 0.0)
@@ -199,9 +200,9 @@ def montar_prancha_radier(r: ResultadoRadier, papel: str = "A3", escala: int | N
             pb.linha(p, "ARMADURA", (x, y0 + c * k), (x, y0 + (ly - c) * k), tracejado=True)
         pb.cota_h(p, x0, x0 + lx * k, y0 - 8, pb.cm(lx))
         pb.texto(p, x0, y0 - 18, f"{titulo}  esc. 1:{E}", 2.8)
-        pb.texto(p, x0, y0 + ly * k + 5, f"x (cheia): φ {mx['bitola_mm']:g} c/ {mx['espac'] * 100:g}   y (tracejada): φ {my['bitola_mm']:g} c/ {my['espac'] * 100:g}", 2.5)
+        pb.texto(p, x0, y0 + ly * k + 5, "Barras editadas pelo usuário: veja o quadro de ferros" if e.calculados else f"x (cheia): φ {mx['bitola_mm']:g} c/ {mx['espac'] * 100:g}   y (tracejada): φ {my['bitola_mm']:g} c/ {my['espac'] * 100:g}", 2.5)
     pb.cota_v(p, 160.0, 160.0 + ly * k, 30.0 + lx * k + 8, pb.cm(ly))
-    pb.quadro_ferros(p, e.ferros, 20.0, 118.0, "QUADRO DE FERROS (CA-50)")
+    pb.quadro_ferros(p, e.ferros, 20.0, 118.0, "QUADRO DE FERROS (CA-50)", elem=e)
     pb.texto(p, 190, 100, f"Concreto fck = {g['fck']:g} MPa; h = {pb.cm(g['h'])} cm; cobrimento {c * 100:g} cm; cotas em cm.", 2.5)
     pb.texto(p, 190, 95, "Camadas: x inferior sobre o fundo, y inferior sobre x; y superior sob a face superior, x superior sob y.", 2.5)
     pb.texto(p, 190, 90, "Barras com ganchos verticais nas bordas do radier.", 2.5)

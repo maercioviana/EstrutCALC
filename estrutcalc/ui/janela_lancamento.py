@@ -7,7 +7,8 @@ from PySide6.QtWidgets import QApplication, QDockWidget, QFileDialog, QMessageBo
 from estrutcalc.core import modelo_estrutural as me
 from estrutcalc.core.edificio_calculo import elementos_detalhados
 from estrutcalc.ui.guia import PainelGuia
-from estrutcalc.ui.painel_lancamento import PainelLancamento
+from estrutcalc.ui.painel_lancamento import CORTE, PainelLancamento
+from estrutcalc.ui.painel_vistas import PainelVistas
 from estrutcalc.ui.resultados import html_resultados
 
 TITULO = "Lançamento"
@@ -21,7 +22,24 @@ class LancamentoMixin:
         self.painel_lancamento.modelo_alterado.connect(lambda: setattr(self, "resultado_lancamento", None))
         self.painel_lancamento.erro.connect(self.mostrar_erro)
         self.abas.addTab(self.painel_lancamento, TITULO)
+        self.painel_vistas = PainelVistas(lambda: self.painel_lancamento.modelo)
+        self.painel_vistas.definir_corte_pedido.connect(self.definir_corte)
+        self.painel_lancamento.atualizado.connect(self.painel_vistas.modelo_mudou)
+        self.painel_lancamento.vistas_pedido.connect(self.mostrar_vistas)
+        self.painel_lancamento.corte_definido.connect(self._ao_definir_corte)
+        self.abas.addTab(self.painel_vistas, "Vistas")
         self.resultado_lancamento = None
+
+    def mostrar_vistas(self):
+        self.mostrar(self.painel_vistas)
+
+    def definir_corte(self):
+        self.mostrar(self.painel_lancamento)
+        self.painel_lancamento.definir_ferramenta(CORTE)
+
+    def _ao_definir_corte(self, a, b):
+        self.painel_vistas.definir_corte(a, b)
+        self.mostrar_vistas()
 
     # ------------------------------------------------------------ guia passo a passo
     def _criar_guia(self):
@@ -76,7 +94,7 @@ class LancamentoMixin:
         self.abas.setCurrentWidget(widget)
 
     def acoes_avulsos(self, A) -> list:
-        return [A(titulo, None, None, lambda w=w: self.mostrar(w)) for w, titulo in self.titulos_abas.items() if w is not self.painel_lancamento]
+        return [A(titulo, None, None, lambda w=w: self.mostrar(w)) for w, titulo in self.titulos_abas.items() if w not in (self.painel_lancamento, self.painel_vistas)]
 
     # ------------------------------------------------------------ lançamento
     def acoes_lancamento(self, A) -> list:
@@ -89,6 +107,9 @@ class LancamentoMixin:
             return f
         return [A("Importar base (DWG ou DXF)…", None, None, ir(p.dialogo_base)),
                 A("Verificar modelo", None, None, ir(p.verificar)),
+                A("Corrigir problemas (com autorização)…", None, None, ir(p.dialogo_correcoes)),
+                A("Vistas: 3D, elevações e corte", None, None, self.mostrar_vistas),
+                A("Definir corte na planta", None, None, self.definir_corte),
                 A("Calcular estrutura", None, None, ir(self.calcular_lancamento)),
                 A("Memória de cálculo da estrutura (PDF)…", "pdf", None, ir(self._dialogo_memoria_lancamento))]
 
@@ -104,6 +125,7 @@ class LancamentoMixin:
             return None
         QApplication.restoreOverrideCursor()
         self.resultado_lancamento = r
+        self.ligar_barras()
         self.painel_lancamento.definir_resultado(r)
         self.painel_resultados.setHtml(html_resultados(r.checks_por_grupo))
         n_ok = sum(e.ok for e in r.elementos)
@@ -131,7 +153,7 @@ class LancamentoMixin:
     def pode_descartar(self) -> bool:
         if not (self.interativo and self.painel_lancamento.alterado):
             return True
-        return QMessageBox.question(self, "EstrutCALC", "O lançamento tem alterações não salvas. Descartá-las?",
+        return QMessageBox.question(self, "EstrutCALC", "O projeto tem alterações não salvas. Descartá-las?",
                                     QMessageBox.Discard | QMessageBox.Cancel, QMessageBox.Cancel) == QMessageBox.Discard
 
     def closeEvent(self, ev):

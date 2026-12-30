@@ -469,7 +469,7 @@ def gerar_memoria_sapata(calculo: ResultadoSapata, caminho_pdf: str) -> None:
              ["Materiais", f"fck = {sp.fck_MPa:g} MPa; fyk = {sp.fyk_MPa:g} MPa; cobrimento {sp.cobrimento * 100:g} cm; "
                            f"γf = {sp.gamma_f:g}"],
              ["Sapata adotada A × B × h (cm)", f"{calculo.A * 100:g} × {calculo.B * 100:g} × {calculo.h * 100:g}"],
-             ["Armadura", f"N1: {calculo.armadura_x['n']} φ {calculo.armadura_x['bitola_mm']:g} c/ "
+             ["Armadura calculada", f"N1: {calculo.armadura_x['n']} φ {calculo.armadura_x['bitola_mm']:g} c/ "
                           f"{calculo.armadura_x['espac'] * 100:.1f} cm; N2: {calculo.armadura_y['n']} φ "
                           f"{calculo.armadura_y['bitola_mm']:g} c/ {calculo.armadura_y['espac'] * 100:.1f} cm"]]
     veredito = "ATENDE a todas as verificações." if calculo.ok else "NÃO ATENDE: ver verificações marcadas."

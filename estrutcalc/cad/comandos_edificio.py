@@ -89,8 +89,8 @@ class SessaoEdificio(Sessao):
         out = []
         for p in self.ed.pilares:
             if p.nome in ps:
-                x, y = f((p.x, p.y))
-                out.append(("retangulo", (x - p.bx / 2, y - p.by / 2), (x + p.bx / 2, y + p.by / 2)))
+                cantos = pv.cantos_retangulo(*f((p.x, p.y)), p.bx, p.by, p.ang)
+                out += [("linha", a, b) for a, b in zip(cantos, cantos[1:] + cantos[:1])]
         for v in self.ed.vigas:
             if v.nome in sel_v:
                 a, b = pv.extremos_viga(self.ed, v)

@@ -24,7 +24,7 @@ def _menu(j, nome):
 
 def test_aba_e_menu(janela):
     abas = list(janela.titulos_abas.values())
-    assert "Edifício" in abas and len(_menu(janela, "Edifício").actions()) == 6
+    assert "Edifício" in abas and len(_menu(janela, "Edifício").actions()) == 8      # com o separador e "Editar barras…"
 
 
 def test_calcula_e_mostra_resultados(janela):

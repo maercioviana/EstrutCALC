@@ -115,7 +115,7 @@ def _existente_em(ed: Edificio, x: float, y: float):
     return next((p for p in ed.pilares if abs(p.x - x) < 0.05 and abs(p.y - y) < 0.05), None)
 
 
-def _copiar_com(ed: Edificio, nomes, f_ponto, trocar_xy: bool, f_laje) -> list:
+def _copiar_com(ed: Edificio, nomes, f_ponto, trocar_xy: bool, f_laje, sinal_ang: int = 1) -> list:
     """Cria cópias transformadas. Pilares que caem sobre pilares existentes são reaproveitados; vigas e lajes duplicadas são ignoradas."""
     sel_p, sel_v, sel_l = classificar(ed, nomes)
     ps = _pilares_com_vigas(ed, sel_p, sel_v)
@@ -132,7 +132,7 @@ def _copiar_com(ed: Edificio, nomes, f_ponto, trocar_xy: bool, f_laje) -> list:
             continue
         nome = _prox("P", ed, set(novos))
         bx, by = (p.by, p.bx) if trocar_xy else (p.bx, p.by)
-        ed.pilares.append(PilarP(nome, round(x, 4), round(y, 4), bx, by, p.divisa if not trocar_xy else ""))
+        ed.pilares.append(PilarP(nome, round(x, 4), round(y, 4), bx, by, p.divisa if not trocar_xy else "", (sinal_ang * p.ang) % 180))
         mapa[p.nome] = nome
         novos.append(nome)
     for v in list(ed.vigas):
@@ -226,12 +226,13 @@ def espelhar(ed: Edificio, nomes, eixo: str, valor: float, manter: bool = True) 
         a, b = pt((l_.x0, l_.y0)), pt((l_.x1, l_.y1))
         return (min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1]))
     if manter:
-        return _copiar_com(ed, nomes, pt, False, laje)
+        return _copiar_com(ed, nomes, pt, False, laje, sinal_ang=-1)
     sel_p, sel_v, sel_l = classificar(ed, nomes)
     ps = _pilares_com_vigas(ed, sel_p, sel_v)
     for p in ed.pilares:
         if p.nome in ps:
             p.x, p.y = (round(v, 4) for v in pt((p.x, p.y)))
+            p.ang = -p.ang % 180
             if p.divisa:
                 p.divisa = {"x0": "x1", "x1": "x0"}.get(p.divisa, p.divisa) if eixo == "x" else {"y0": "y1", "y1": "y0"}.get(p.divisa, p.divisa)
     for l_ in ed.lajes:
@@ -270,7 +271,7 @@ def na_janela(ed: Edificio, p1, p2, cruzamento: bool | None = None) -> list:
         dentro = bx0 >= x0 and bx1 <= x1 and by0 >= y0 and by1 <= y1
         return dentro or (cruza and not (bx1 < x0 or bx0 > x1 or by1 < y0 or by0 > y1))
     for p in ed.pilares:
-        if testa(p.x - p.bx / 2, p.y - p.by / 2, p.x + p.bx / 2, p.y + p.by / 2):
+        if testa(*pv.limites_pilar(p)):
             saida.append(p.nome)
     for v in ed.vigas:
         a, b = pv.extremos_viga(ed, v)

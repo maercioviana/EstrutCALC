@@ -8,7 +8,7 @@ Unicode true
 !include "MUI2.nsh"
 
 !define NOME "EstrutCALC"
-!define VERSAO "0.2.0" ; mesma do pyproject.toml
+!define VERSAO "0.3.0" ; mesma do pyproject.toml
 !define ORIGEM "..\dist\EstrutCALC"
 !define CHAVE "Software\Microsoft\Windows\CurrentVersion\Uninstall\EstrutCALC"
 

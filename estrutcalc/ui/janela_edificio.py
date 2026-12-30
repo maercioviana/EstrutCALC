@@ -43,6 +43,7 @@ class EdificioMixin:
             return None
         QApplication.restoreOverrideCursor()
         self.resultado_edificio = r
+        self.ligar_barras()
         self.painel_edificio.definir_resultado(r)
         from estrutcalc.ui.resultados import html_resultados
         self.painel_resultados.setHtml(html_resultados(r.checks_por_grupo))

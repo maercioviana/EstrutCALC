@@ -3,7 +3,7 @@ import math
 
 from estrutcalc.core import prancha_base as pb
 from estrutcalc.core.calculo_laje import COBRIMENTO_LAJE_CM, ResultadoLajeCalc
-from estrutcalc.core.ferro import ElementoDetalhado, Ferro
+from estrutcalc.core.ferro import ElementoDetalhado, Ferro, editavel
 
 ANCORAGEM_APOIO = 0.10          # m, trecho da negativa dentro do apoio (de memória)
 ROT_BORDA = {"x0": "borda x=0", "x1": "borda x=lx", "y0": "borda y=0", "y1": "borda y=ly"}
@@ -13,6 +13,7 @@ def _n_barras(lado: float, s_cm: float, c: float) -> int:
     return int(math.floor((lado - 2 * c) / (s_cm / 100) + 1e-9)) + 1
 
 
+@editavel
 def detalhar_laje(r: ResultadoLajeCalc) -> ElementoDetalhado:
     l = r.laje
     if not r.armaduras:
@@ -51,21 +52,21 @@ def montar_prancha_laje(elem: ElementoDetalhado, papel: str = "A3", escala: int 
     k = 1000.0 / E
     x0, y0 = 40.0, 150.0   # ly·k ≤ 100 mm: a planta cabe acima do quadro de ferros
     pb.retangulo(p, "CONTORNO", x0, y0, x0 + lx * k, y0 + ly * k)
-    pos = {f.pos: f for f in elem.ferros}
-    f_x = next((f for f in elem.ferros if f.descricao.startswith("positiva x")), None)
-    f_y = next((f for f in elem.ferros if f.descricao.startswith("positiva y")), None)
+    pos = {f.pos: f for f in elem.desenho}
+    f_x = next((f for f in elem.desenho if f.descricao.startswith("positiva x")), None)
+    f_y = next((f for f in elem.desenho if f.descricao.startswith("positiva y")), None)
     if f_x is not None:
         s = g["armaduras"]["x_pos"][1] / 100
         for i in range(f_x.n):
             y = y0 + (c + i * s) * k
             pb.linha(p, "ARMADURA", (x0 + c * k, y), (x0 + (lx - c) * k, y))
-        pb.texto(p, x0, y0 + ly * k + 8, f"{f_x.pos}  {f_x.n} φ {f_x.bitola_mm:g} c/ {s * 100:g}  C={f_x.comp:.2f}", 2.6)
+        pb.texto(p, x0, y0 + ly * k + 8, elem.rotulo(f_x.pos, f"{f_x.pos}  {f_x.n} φ {f_x.bitola_mm:g} c/ {s * 100:g}  C={f_x.comp:.2f}"), 2.6)
     if f_y is not None:
         s = g["armaduras"]["y_pos"][1] / 100
         for i in range(f_y.n):
             x = x0 + (c + i * s) * k
             pb.linha(p, "ARMADURA", (x, y0 + c * k), (x, y0 + (ly - c) * k), tracejado=True)
-        pb.texto(p, x0, y0 + ly * k + 13, f"{f_y.pos}  {f_y.n} φ {f_y.bitola_mm:g} c/ {s * 100:g}  C={f_y.comp:.2f} (tracejado)", 2.6)
+        pb.texto(p, x0, y0 + ly * k + 13, elem.rotulo(f_y.pos, f"{f_y.pos}  {f_y.n} φ {f_y.bitola_mm:g} c/ {s * 100:g}  C={f_y.comp:.2f} (tracejado)"), 2.6)
     for i, n in enumerate(g["neg"]):
         f = pos[n["pos"]]
         s = n["s"] / 100
@@ -84,11 +85,11 @@ def montar_prancha_laje(elem: ElementoDetalhado, papel: str = "A3", escala: int 
                 yb = y0 + (ext - ANCORAGEM_APOIO) * k if b == "y0" else y0 + (ly + ANCORAGEM_APOIO) * k
                 pb.linha(p, "ARMADURA", (x + 1.0, ya), (x + 1.0, yb))
         pb.texto(p, x0, y0 + ly * k + 18 + 5 * i,
-                 f"{f.pos}  {f.n} φ {f.bitola_mm:g} c/ {n['s']:g}  C={f.comp:.2f} ({ROT_BORDA[b]})", 2.6)
+                 elem.rotulo(f.pos, f"{f.pos}  {f.n} φ {f.bitola_mm:g} c/ {n['s']:g}  C={f.comp:.2f} ({ROT_BORDA[b]})"), 2.6)
     pb.cota_h(p, x0, x0 + lx * k, y0 - 8, pb.cm(lx))
     pb.cota_v(p, y0, y0 + ly * k, x0 + lx * k + 8, pb.cm(ly))
     pb.texto(p, x0, y0 - 18, f"PLANTA DE ARMAÇÃO  esc. 1:{E}", 3.0)
-    pb.quadro_ferros(p, elem.ferros, 20.0, 110.0, "QUADRO DE FERROS (CA-50)")
+    pb.quadro_ferros(p, elem.ferros, 20.0, 110.0, "QUADRO DE FERROS (CA-50)", elem=elem)
     pb.texto(p, 190, 100, f"Concreto fck = {g['fck']:g} MPa; h = {pb.cm(g['h'])} cm; cobrimento {c * 100:g} cm; cotas em cm.", 2.5)
     pb.texto(p, 190, 95, "Negativas: 0,25·vão + 10 cm de apoio + gancho; positivas retas entre os cobrimentos.", 2.5)
     pb.carimbo(p, W, "EstrutCALC — Laje", [f"{elem.nome}: {lx:g} x {ly:g} m, h = {pb.cm(g['h'])} cm"], E, papel)

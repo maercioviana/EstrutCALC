@@ -3,7 +3,7 @@ import math
 from dataclasses import dataclass, field
 
 from estrutcalc.core import prancha_base as pb
-from estrutcalc.core.ferro import ElementoDetalhado, Ferro
+from estrutcalc.core.ferro import ElementoDetalhado, Ferro, editavel
 from estrutcalc.design import sapata as s
 from estrutcalc.design.check import Check
 from estrutcalc.design.detalhe_sapata import comprimento_basico
@@ -175,6 +175,7 @@ def calcular_corrida(sp: SapataCorrida) -> ResultadoCorrida:
     return ResultadoCorrida(sp, B, h, d, rigida, n_base, t, princ, dist, util, g)
 
 
+@editavel
 def elemento_corrida(r: ResultadoCorrida) -> ElementoDetalhado:
     sp, c, L = r.sapata, r.sapata.cobrimento, r.sapata.L
     p, d = r.principal, r.distribuicao
@@ -214,8 +215,8 @@ def montar_prancha_corrida(r: ResultadoCorrida, papel: str = "A3", escala: int |
     pb.cota_h(p, x0, x0 + B * k, base - 6, pb.cm(B))
     pb.cota_v(p, base, base + h * k, x0 + B * k + 6, pb.cm(h))
     pb.texto(p, x0, base - 16, f"CORTE TRANSVERSAL  esc. 1:{E}", 3.0)
-    pb.texto(p, x0, base + h * k + 0.5 * k + 6, f"N1 φ {pr['bitola_mm']:g} c/ {pr['espac'] * 100:g}  C={e.ferros[0].comp:.2f}", 2.6)
-    pb.texto(p, x0, base + h * k + 0.5 * k + 11, f"N2 φ {g['dist']['bitola_mm']:g} c/ {g['dist']['espac'] * 100:g}  C={e.ferros[1].comp:.2f}", 2.6)
+    pb.texto(p, x0, base + h * k + 0.5 * k + 6, e.rotulo("N1", f"N1 φ {pr['bitola_mm']:g} c/ {pr['espac'] * 100:g}  C={e.desenho[0].comp:.2f}"), 2.6)
+    pb.texto(p, x0, base + h * k + 0.5 * k + 11, e.rotulo("N2", f"N2 φ {g['dist']['bitola_mm']:g} c/ {g['dist']['espac'] * 100:g}  C={e.desenho[1].comp:.2f}"), 2.6)
     # planta de um trecho de até 2 m
     Lp = min(L, 2.0)
     px0, py0 = 200.0, 175.0
@@ -229,7 +230,7 @@ def montar_prancha_corrida(r: ResultadoCorrida, papel: str = "A3", escala: int |
         if y <= py0 + (B - c) * k + 1e-6:
             pb.linha(p, "ARMADURA", (px0 + c * k, y), (px0 + (Lp - c) * k, y), tracejado=True)
     pb.texto(p, px0, py0 - 10, f"PLANTA (trecho de {Lp:g} m)  esc. 1:{E}", 3.0)
-    pb.quadro_ferros(p, e.ferros, 20.0, 118.0, "QUADRO DE FERROS (trecho de %g m)" % L)
+    pb.quadro_ferros(p, e.ferros, 20.0, 118.0, "QUADRO DE FERROS (trecho de %g m)" % L, elem=e)
     pb.texto(p, 190, 100, f"Concreto fck = {g['fck']:g} MPa; cobrimento {c * 100:g} cm; cotas em cm.", 2.5)
     pb.texto(p, 190, 95, f"Sapata {'rígida' if r.rigida else 'flexível'}; N1 com ganchos verticais nas pontas.", 2.5)
     pb.carimbo(p, W, "EstrutCALC — Sapata corrida", [f"{e.nome}: B {pb.cm(B)} x h {pb.cm(h)} cm, L = {L:g} m"], E, papel)

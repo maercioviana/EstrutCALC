@@ -150,3 +150,9 @@ Versão 0.2.0 (30/12/2026): eixos pelo centro das paredes (ortogonais ou livres)
 0.2.0: Ruling: parede = par de linhas paralelas (até ~1°) de 5 a 40 cm em volta do clique; limites são critério do construtor, não de norma
 0.2.0: Ruling: guia escrito do zero (o do EletricaBIM é GPL); marcas manuais do guia não são gravadas no .ecalc
 0.2.0: minor (deferred): vigas inclinadas no cálculo, paredes curvas, detecção de todos os eixos de uma vez
+
+Versão 0.3.0 (30/12/2026): giro de pilares, seta de edição, vistas (3D, elevações, corte), correções autorizadas e edição de barras (desenho docs/superpowers/specs/2026-12-30-giro-vistas-correcoes-barras-design.md)
+0.3.0: Ruling: menos aço que o calculado é permitido, com aviso vermelho na janela, na memória e na lista (decisão do usuário)
+0.3.0: Ruling: prancha desenha a armadura do cálculo; com barras editadas vale o quadro de ferros, e a prancha diz isso
+0.3.0: Ruling: pilar girado em sapata associada, de divisa ou radier entra como quadrado do menor lado, com aviso
+0.3.0: minor (deferred): vigas inclinadas, verificação da armadura editada, aumento automático de seções

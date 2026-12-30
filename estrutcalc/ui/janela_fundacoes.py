@@ -61,6 +61,7 @@ class FundacoesMixin:
             self.mostrar_erro(str(e))
             return None
         self.resultados_fund[tipo] = r
+        self.ligar_barras()
         self.paineis_fund[tipo].desenhar(r)
         from estrutcalc.ui.resultados import html_resultados
         self.painel_resultados.setHtml(html_resultados(r.checks_por_grupo))

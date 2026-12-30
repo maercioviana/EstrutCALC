@@ -8,7 +8,7 @@ recursos de nenhum programa comercial.
 > por item, o que foi confirmado em fonte aberta, o que está escrito de memória e o que segue edição anterior (aço NBR 8800:2008
 > em vez da 2024; madeira com partes da NBR 7190:1997).
 
-**Baixar:** [instalador 0.2.0 para Windows](instalador/EstrutCALC-0.2.0-instalador.exe) (sem assinatura digital; confira o [SHA-256](instalador/SHA256.txt)) · [manual em PDF](docs/Manual_EstrutCALC.pdf)
+**Baixar:** [instalador 0.3.0 para Windows](instalador/EstrutCALC-0.3.0-instalador.exe) (sem assinatura digital; confira o [SHA-256](instalador/SHA256.txt)) · [manual em PDF](docs/Manual_EstrutCALC.pdf)
 
 ## Lançamento (tela inicial)
 
@@ -21,6 +21,10 @@ O programa abre **em branco**. Dois caminhos:
 
 **Eixo pelo centro das paredes:** dois cliques sobre a planta; Ortogonal (F8) ligado cria eixo vertical ou horizontal, desligado liga os dois centros
 em qualquer ângulo. O **Guia passo a passo** (F1) é uma janela flutuante que conduz do arquivo novo à lista de materiais.
+
+**Novo na 0.3.0:** pilares girados em qualquer ângulo; Esc ou botão direito devolve a seta de edição, e o duplo clique edita o elemento; aba **Vistas** com 3D,
+quatro elevações e corte; **correções propostas**, aplicadas só com a sua autorização; e **edição de barras**, com aviso quando fica menos aço que o calculado
+(as verificações continuam sendo as da armadura calculada). Projetos salvos na 0.3.0 podem não abrir nas versões anteriores.
 
 Depois lance pilares, vigas (clicando os pilares em sequência) e lajes (dois cantos); copie pavimentos e ajuste cada um; **Verificar modelo**;
 **Calcular (F5)**. A memória em PDF está no menu *Lançamento*, e os elementos entram na lista de materiais. Roda do mouse: zoom; botão do meio:

@@ -67,6 +67,7 @@ class ItemBase(QGraphicsItem):
 
 class TelaPlanta(QGraphicsView):
     clicado = Signal(float, float, bool)       # ponto bruto (x, y) e se Shift estava apertado
+    duplo_clique = Signal(float, float)
     movido = Signal(float, float)
     tecla = Signal(str)                        # "esc", "delete", "f3", "f8"
 
@@ -185,7 +186,7 @@ class TelaPlanta(QGraphicsView):
             pontos += [(p, "eixo") for p in me.intersecoes(m)]
         if i:                                                       # pilares do pavimento de baixo, só como referência
             for p in m.pavimentos[i - 1].pilares:
-                itens.append(self._poligono(_retangulo(p.x - p.bx / 2, p.y - p.by / 2, p.x + p.bx / 2, p.y + p.by / 2), "#9aa5b1", None, -4))
+                itens.append(self._poligono(pv.cantos_pilar(p), "#9aa5b1", None, -4))
                 pontos.append(((p.x, p.y), "centro"))
         for lj in pav.lajes:
             sel = lj.nome in selecao
@@ -205,9 +206,9 @@ class TelaPlanta(QGraphicsView):
             pontos.append((meio, "medio"))
         for p in pav.pilares:
             sel = p.nome in selecao
-            itens.append(self._poligono(_retangulo(p.x - p.bx / 2, p.y - p.by / 2, p.x + p.bx / 2, p.y + p.by / 2),
+            itens.append(self._poligono(pv.cantos_pilar(p),
                                         "#e8590c" if sel else "#111111", cores.get(p.nome, "#44546a"), 5, 255, 2 if sel else 0))
-            itens.append(self._texto(p.x + p.bx / 2, p.y + p.by / 2, p.nome))
+            itens.append(self._texto(*pv.limites_pilar(p)[2:], p.nome))
             pontos.append(((p.x, p.y), "centro"))
         self._itens_modelo, self.pontos_modelo = itens, pontos
         self._ajustar_cena()
@@ -234,8 +235,8 @@ class TelaPlanta(QGraphicsView):
             p = (p[0], base_ponto[1]) if abs(p[0] - base_ponto[0]) >= abs(p[1] - base_ponto[1]) else (base_ponto[0], p[1])
         return p, tipo
 
-    def previa(self, p, tipo=None, de=None, retangulo: bool = False) -> None:
-        """Marcador de captura e elástico a partir de `de`."""
+    def previa(self, p, tipo=None, de=None, retangulo: bool = False, contorno=None) -> None:
+        """Marcador de captura, elástico a partir de `de` e contorno do elemento que o clique criaria."""
         for item in self._previa:
             self.scene().removeItem(item)
         itens = []
@@ -244,6 +245,8 @@ class TelaPlanta(QGraphicsView):
                 itens.append(self._poligono(_retangulo(min(de[0], p[0]), min(de[1], p[1]), max(de[0], p[0]), max(de[1], p[1])), "#e8590c", None, 30))
             else:
                 itens.append(self.scene().addLine(QLineF(*de, *p), _caneta("#e8590c", 0, Qt.DashLine)))
+        if contorno:
+            itens.append(self._poligono(contorno, "#e8590c", None, 30))
         if tipo and tipo != "grade":
             r = 5 / self.escala()
             itens.append(self._poligono(_retangulo(p[0] - r, p[1] - r, p[0] + r, p[1] + r), "#00a86b", None, 30, largura=2))
@@ -285,6 +288,9 @@ class TelaPlanta(QGraphicsView):
             self.zoom_extensao()
         else:
             self.mousePressEvent(ev)
+            if ev.button() == Qt.LeftButton:
+                p = self.mapToScene(ev.position().toPoint())
+                self.duplo_clique.emit(p.x(), p.y())
 
     def keyPressEvent(self, ev):
         nome = {Qt.Key_Escape: "esc", Qt.Key_Delete: "delete", Qt.Key_Backspace: "delete", Qt.Key_F3: "f3", Qt.Key_F8: "f8"}.get(ev.key())
