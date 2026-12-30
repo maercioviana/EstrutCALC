@@ -13,6 +13,7 @@ def janela(qtbot):
     j = JanelaPrincipal(interativo=False)
     qtbot.addWidget(j)
     j.show()
+    j.painel_edificio.gerar()                     # o programa abre em branco; estes testes partem de uma grade
     return j
 
 
@@ -21,7 +22,7 @@ def _menu(j, nome):
 
 
 def test_aba_e_menus(janela):
-    abas = [janela.abas.tabText(i) for i in range(janela.abas.count())]
+    abas = list(janela.titulos_abas.values())
     assert "Desenho 2D" in abas and len(_menu(janela, "Desenho 2D").actions()) == 3
     nomes = [a.text() for a in _menu(janela, "Edifício").actions()]
     assert "Enviar planta do pavimento ao Desenho 2D" in nomes and "Converter Desenho 2D em pavimento" in nomes
@@ -81,5 +82,5 @@ def test_projeto_antigo_sem_desenho2d_abre(janela, tmp_path):
 
 
 def test_f5_no_desenho_nao_quebra(janela):
-    janela.abas.setCurrentWidget(janela.painel_desenho)
+    janela.mostrar(janela.painel_desenho)
     janela.calcular()

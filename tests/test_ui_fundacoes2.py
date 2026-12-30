@@ -17,7 +17,7 @@ def janela(qtbot):
 
 
 def test_abas_e_menu(janela):
-    abas = [janela.abas.tabText(i) for i in range(janela.abas.count())]
+    abas = list(janela.titulos_abas.values())
     for t in TIPOS.values():
         assert t.rotulo in abas
     menu = next(m for m in janela.menuBar().actions() if m.text().replace("&", "") == "Fundações").menu()
@@ -36,7 +36,7 @@ def test_calcula_exporta_e_memoria(janela, tmp_path, tipo):
 
 
 def test_f5_em_aba_de_fundacao(janela):
-    janela.abas.setCurrentWidget(janela.paineis_fund["radier"])
+    janela.mostrar(janela.paineis_fund["radier"])
     janela.calcular()
     assert janela.resultados_fund["radier"] is not None
 

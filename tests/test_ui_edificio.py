@@ -14,6 +14,7 @@ def janela(qtbot):
     qtbot.addWidget(j)
     j.show()
     j.painel_edificio.campo_npav.setValue(2)                      # testes mais rápidos
+    j.painel_edificio.gerar()                       # o programa abre em branco; estes testes partem de uma grade
     return j
 
 
@@ -22,7 +23,7 @@ def _menu(j, nome):
 
 
 def test_aba_e_menu(janela):
-    abas = [janela.abas.tabText(i) for i in range(janela.abas.count())]
+    abas = list(janela.titulos_abas.values())
     assert "Edifício" in abas and len(_menu(janela, "Edifício").actions()) == 6
 
 
@@ -34,7 +35,7 @@ def test_calcula_e_mostra_resultados(janela):
 
 
 def test_f5_na_aba_edificio(janela):
-    janela.abas.setCurrentWidget(janela.painel_edificio)
+    janela.mostrar(janela.painel_edificio)
     janela.calcular()
     assert janela.resultado_edificio is not None
 
@@ -88,12 +89,11 @@ def test_salvar_e_abrir_o_edificio(janela, tmp_path):
     assert ed.n_pavimentos == 7 and ed.pilares[0].divisa == "x0" and len(ed.vigas) == 12
 
 
-def test_projeto_antigo_sem_edificio_abre_com_grade_padrao(janela, tmp_path):
+def test_projeto_antigo_sem_edificio_abre_em_branco(janela, tmp_path):
     f = tmp_path / "p.ecalc"
     janela.salvar_projeto(str(f))
     dados = json.loads(f.read_text(encoding="utf-8"))
     dados.pop("edificio")
     f.write_text(json.dumps(dados), encoding="utf-8")
-    janela.painel_edificio.ed.pilares.clear()
-    janela.abrir_projeto(str(f))
-    assert len(janela.painel_edificio.ler().pilares) == 9
+    janela.abrir_projeto(str(f))                                     # não sobra o edifício que estava aberto
+    assert not janela.painel_edificio.ler().pilares

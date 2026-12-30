@@ -6,7 +6,8 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QGridLayout, Q
 
 from estrutcalc.cad import geom as g
 from estrutcalc.cad.comandos import Selecao, Sessao
-from estrutcalc.cad.dxf_io import exportar_dxf, importar_dxf
+from estrutcalc.cad.base import abrir_base
+from estrutcalc.cad.dxf_io import exportar_dxf
 from estrutcalc.cad.modelo import COR_ACI, Desenho
 from estrutcalc.ui.cad_canvas import CanvasCAD
 from estrutcalc.ui.cad_pintura import pintar_desenho
@@ -327,7 +328,7 @@ class PainelDesenho2D(QWidget):
 
     # ------------------------------------------------------------ arquivos
     def abrir_dxf(self, caminho: str) -> list:
-        d, avisos = importar_dxf(caminho)
+        d, avisos = abrir_base(caminho)
         self.desenho = d
         self.sessao = Sessao(d)
         self._atualizar_camadas()
@@ -347,7 +348,7 @@ class PainelDesenho2D(QWidget):
         self.escrever_log(f"Imagem salva em {caminho}.")
 
     def abrir_dxf_dialogo(self) -> None:
-        c, _ = QFileDialog.getOpenFileName(self, "Abrir DXF", "", "DXF (*.dxf)")
+        c, _ = QFileDialog.getOpenFileName(self, "Abrir DXF ou DWG", "", "Desenho CAD (*.dxf *.dwg)")
         if c:
             try:
                 self.abrir_dxf(c)

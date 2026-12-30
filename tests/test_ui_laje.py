@@ -20,7 +20,7 @@ def janela(qtbot):
 
 
 def test_aba_laje_existe(janela):
-    titulos = [janela.abas.tabText(i) for i in range(janela.abas.count())]
+    titulos = list(janela.titulos_abas.values())
     assert "Laje" in titulos
 
 
@@ -32,7 +32,7 @@ def test_calcular_laje_preenche_resultados(janela):
 
 
 def test_f5_contextual_calcula_a_laje_quando_a_aba_esta_ativa(janela):
-    janela.abas.setCurrentWidget(janela.painel_laje)
+    janela.mostrar(janela.painel_laje)
     janela.calcular()
     assert janela.ultimo_resultado_laje is not None
     assert janela.ultimo_resultado is None

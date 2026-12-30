@@ -18,7 +18,7 @@ class CadMixin:
             return False
         self.painel_desenho.de_dict(pavimento_para_desenho(ed).para_dict())
         self.painel_desenho.zoom_extensao()
-        self.abas.setCurrentWidget(self.painel_desenho)
+        self.mostrar(self.painel_desenho)
         self.statusBar().showMessage("Planta do pavimento enviada ao Desenho 2D (camadas PILARES, VIGAS, LAJES, TEXTOS).", 8000)
         return True
 
@@ -29,7 +29,7 @@ class CadMixin:
             self.mostrar_erro(str(e))
             return False
         self.painel_edificio.escrever(ed)
-        self.abas.setCurrentWidget(self.painel_edificio)
+        self.mostrar(self.painel_edificio)
         resumo = f"Pavimento criado do desenho: {len(ed.pilares)} pilares, {len(ed.vigas)} vigas, {len(ed.lajes)} lajes."
         if avisos:
             resumo += f" {len(avisos)} aviso(s): {avisos[0]}"
@@ -60,7 +60,7 @@ class CadMixin:
 
     def acoes_desenho(self, A) -> list:
         p = self.painel_desenho
-        return [A("Abrir DXF no Desenho 2D…", None, None, p.abrir_dxf_dialogo), A("Salvar Desenho 2D (DXF)…", None, None, p.salvar_dxf_dialogo),
+        return [A("Abrir DXF ou DWG no Desenho 2D…", None, None, p.abrir_dxf_dialogo), A("Salvar Desenho 2D (DXF)…", None, None, p.salvar_dxf_dialogo),
                 A("Exportar imagem do Desenho 2D…", None, None, p.exportar_imagem_dialogo)]
 
     def desenho_para_dict(self) -> dict:

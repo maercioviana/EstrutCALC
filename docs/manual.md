@@ -1,16 +1,107 @@
-# EstrutCALC 0.1 — uso básico
+# EstrutCALC 0.2.0 — manual do usuário
 
-1. Abra `EstrutCALC.exe` (ou `python -m estrutcalc.ui.app` no ambiente de desenvolvimento).
-2. No painel **Propriedades** (direita) informe vãos (separados por `;`, em metros), balanço, apoio
+O EstrutCALC lança e calcula estruturas de concreto simples sobre uma planta de arquitetura, e traz calculadoras avulsas de concreto, aço,
+madeira, alvenaria e fundações. **É uma ferramenta de apoio: o engenheiro responsável confere e assina (ART/RRT).** Várias fórmulas foram
+escritas sem consulta ao texto oficial das normas; o arquivo `CONFERENCIA-NORMAS.md`, na pasta do programa, diz item por item o que conferir.
+
+## 1. Instalar e abrir
+Execute `EstrutCALC-0.2.0-instalador.exe`. Ele instala só para o seu usuário, sem senha de administrador, e substitui a versão anterior sem tocar nos seus
+projetos. O instalador não tem assinatura digital: se o Windows avisar, use *Mais informações → Executar assim mesmo*. Este manual fica no
+menu Iniciar, em *Manual do EstrutCALC*.
+
+O programa abre em branco, com a janela do **Guia passo a passo** ao lado.
+
+## 2. Guia passo a passo
+![Janela do guia](captura-guia.png)
+
+O guia conduz o projeto do arquivo novo à lista de materiais, em 13 passos. Ele flutua sobre o programa e pode ser arrastado.
+
+- **✓** passo feito; **▶** próximo passo a fazer. O programa olha o seu projeto para saber o que já está pronto e avança sozinho.
+- O **botão largo** executa o passo aberto: abre o arquivo, liga a ferramenta ou faz o cálculo.
+- **Anterior** e **Próximo**, ou um clique na lista, mostram qualquer passo. Nada fica bloqueado.
+- Em *Conferir a escala*, *Definir os pavimentos* e *Conferir materiais e solo*, marque **Já conferi este passo** quando terminar.
+- Se você mudar a estrutura depois do cálculo, os passos de cálculo, memória e lista voltam a ficar pendentes.
+
+Feche a janela quando quiser; **F1** ou *Ajuda → Guia passo a passo* a traz de volta. O programa lembra se ela estava aberta. As marcas feitas à mão e
+as dos PDFs gerados valem só enquanto o projeto está aberto.
+
+## 3. Lançar uma estrutura, do início ao resultado
+### 3.1 Salvar o projeto
+*Arquivo → Salvar* (Ctrl+S) grava um arquivo `.ecalc`. Salve no começo e durante o trabalho: não há gravação automática. Projetos da versão 0.1 abrem
+normalmente; os que têm eixos, quando salvos na 0.2, não abrem mais na 0.1.
+
+### 3.2 Importar a planta
+![Planta importada](captura-base.png)
+
+Clique em **Importar base de arquitetura (DWG ou DXF)** e confirme a unidade: o diálogo mostra o tamanho que a planta terá. DWG exige um conversor
+instalado (ODA File Converter ou CADCraft), que não acompanha o programa; sem ele, salve a planta em DXF. Na aba **Base** você pode:
+
+- **Calibrar escala por dois pontos**: clique em dois pontos e digite a distância real. Faça isto antes de lançar os eixos, porque o que já foi lançado não se move.
+- **Alinhar por dois pontos**: gira a planta até a linha clicada ficar horizontal ou vertical.
+- Ligar e desligar **camadas** e mudar a **intensidade** da planta. Desligue mobiliário e hachuras: ajuda o programa a achar as paredes.
+
+Sem planta, escolha **Lançar a estrutura do zero** e siga para a grade de eixos.
+
+### 3.3 Eixos pelo centro das paredes
+Na aba **Lançar**, clique em **Eixo pelo centro das paredes (2 cliques)**. Clique dentro de uma parede e depois num segundo ponto. Não é preciso mirar o meio:
+o programa acha as duas faces e usa o centro. O quadrado verde mostra o centro encontrado, e a linha tracejada mostra o eixo antes do segundo clique.
+
+![Eixos lançados pelo centro das paredes](captura-eixos.png)
+
+| Ortogonal (F8) | Resultado |
+|---|---|
+| **Ligado** | Eixo vertical ou horizontal. O segundo clique dá a direção e pode cair em qualquer lugar; o eixo passa pelo centro da primeira parede que tem essa direção (ou da segunda, se só ela tiver). |
+| **Desligado** | O eixo liga os centros das duas paredes clicadas, em qualquer ângulo. Para seguir uma parede inclinada, clique duas vezes nela, em pontos afastados. |
+
+- Num canto ou encontro de paredes, vale o cruzamento dos dois centros.
+- São reconhecidas paredes de **5 a 40 cm** desenhadas com duas linhas paralelas. A espessura encontrada aparece no rodapé: confira.
+- Se aparecer *Não encontrei uma parede*, aproxime o zoom, clique onde as duas faces existem (fora de portas e janelas) e veja se a camada das paredes está ligada.
+- Os nomes seguem a **Sequência** escolhida, na ordem dos cliques. Duplo clique na lista **Eixos lançados** renomeia; **Apagar eixos marcados na lista** remove.
+- Ctrl+Z desfaz. Esc ou o botão direito descarta o primeiro clique.
+
+**Grade por medidas.** Digite os vãos em metros, separados por `;`, e clique em **Criar / substituir eixos**. Atenção: este botão troca **todos** os eixos,
+inclusive os lançados pelas paredes. A grade parte sempre do ponto (0; 0).
+
+### 3.4 Pilares, vigas e lajes
+- **Pilar**: informe bx × by e clique nos cruzamentos dos eixos. Sobre um eixo inclinado, o cursor também se prende ao longo dele.
+- **Viga**: clique nos pilares em sequência; o botão direito encerra. Marque **com alvenaria em cima** quando houver parede sobre ela.
+- **Laje**: clique em dois cantos opostos. Ela precisa de viga nas quatro bordas.
+
+Para mudar uma seção, use **Selecionar** (Shift soma à seleção) e **Aplicar seções à seleção**. **Apagar** ou a tecla Delete remove. Roda do mouse: zoom; botão
+do meio: arrastar; duplo clique do meio: ver tudo; F3: captura de pontos; F8: ortogonal.
+
+**Limite importante:** o cálculo só aceita vigas paralelas a x ou y. O eixo inclinado serve para locar pilares; uma viga sobre ele é recusada.
+
+### 3.5 Pavimentos e dados gerais
+Na aba **Pavimentos**, **Copiar para um novo pavimento acima** repete o atual; depois ajuste nome, pé-direito, g adicional e q de cada um. Na aba **Geral**, confira
+fck, classe de agressividade, peso da alvenaria e tensão admissível do solo, ou marque **Fundação em estacas** e informe a carga da estaca. Os valores
+iniciais são exemplos: use os do projeto e da sondagem.
+
+### 3.6 Verificar e calcular
+![Estrutura calculada](captura-lancamento.png)
+
+**Verificar modelo** lista os problemas; clique num deles para ir ao elemento. Os marcados com ✖ impedem o cálculo. **Calcular estrutura (F5)** faz a descida de
+cargas até a base, dimensiona lajes, vigas e pilares e sugere as fundações. As cores mostram o aproveitamento: verde é folga, vermelho é limite ou
+reprovação. O painel de resultados traz cada verificação com fórmula, valores e item da norma.
+
+### 3.7 Memória e lista de materiais
+*Lançamento → Memória de cálculo da estrutura (PDF)* e *Relatório → Lista de materiais* (PDF ou Excel). A lista soma também o que estiver calculado
+nas calculadoras avulsas.
+
+### 3.8 Limites do lançamento
+Vigas em x ou y, sempre entre dois pilares; lajes retangulares; todo pilar precisa continuar até o primeiro pavimento (sem viga de transição); pilares sem momento de ligação
+com as vigas (vale o momento mínimo da norma); sem vento nem γz. Paredes curvas não geram eixo.
+
+# Calculadoras avulsas
+Abrem pelo menu **Cálculos avulsos**, cada uma na sua aba, e não dependem do lançamento. F5 calcula a aba aberta.
+
+## Viga contínua
+1. Abra *Cálculos avulsos → Planta* (e *Diagramas*). No painel **Propriedades**, à direita, informe vãos (separados por `;`, em metros), balanço, apoio
    inicial, seção b × h (cm), classe de agressividade, fck (MPa) e cargas g e q (kN/m).
-3. Pressione **F5** (Calcular). A aba **Diagramas** mostra M, V e flecha; o painel inferior lista cada
-   verificação com fórmula, valores e item da norma (NBR 6118:2023).
-4. **Relatório → Gerar memória de cálculo (PDF)** cria a memória de cálculo.
-5. **Arquivo → Salvar** grava o projeto em `.ecalc`. Ctrl+Z / Ctrl+Y desfazem e refazem edições.
+2. Pressione **F5**. A aba **Diagramas** mostra M, V e flecha; o painel inferior lista cada verificação com fórmula, valores e item da norma (NBR 6118:2023).
+3. **Relatório → Gerar memória de cálculo (PDF)** cria a memória.
 
-Limites da fase 1a: viga de seção retangular com armadura simples; carga uniforme em todo o
-comprimento; a viga ganhou fissuração (ELS-W) e flecha com seção fissurada (ver abaixo).
-Ferramenta de apoio; o engenheiro responsável confere e assina (ART/RRT).
+Limites: seção retangular com armadura simples.
 
 ## Fundações: sapata isolada e prancha
 Aba **Fundações**: informe Nk, momentos, horizontais, pilar, tensão admissível do solo, profundidade e materiais. Deixe A, B e h em 0
@@ -18,7 +109,7 @@ para dimensionamento automático (múltiplos de 5 cm, com o peso da sapata e do 
 em rígida (armadura pelo método das bielas) ou flexível (flexão e punção), detalha as barras N1/N2 (10 a 20 cm de espaçamento, ganchos)
 e verifica solo, tombamento e deslizamento. Menu **Relatório**: memória de cálculo (PDF), **Prancha da sapata (DXF)** e **(PDF)**:
 folha A3 com planta, cortes A-A e B-B, quadro de ferros e carimbo; o DXF está em mm de papel, na escala indicada no carimbo.
-Os valores de norma são de memória e vêm etiquetados: confira em `docs/CONFERENCIA-NORMAS.md`.
+Os valores de norma são de memória e vêm etiquetados: confira em `CONFERENCIA-NORMAS.md`.
 
 ## Desenho e edição estilo CAD
 **Aba Desenho 2D:** prancha livre. Botões e linha de comando (L, PL, REC, C, A, T, DIM; M, CO, RO, ESC, MI, O, TR, EX, AR, X, J, F, E, U) com os mesmos prompts do AutoCAD: clique ou digite
@@ -32,7 +123,7 @@ inteira ao lado e ela se liga à anterior); esticar move só os pilares da janel
 **Ponte:** menu Edifício → enviar a planta ao Desenho 2D (camadas PILARES, VIGAS, LAJES, TEXTOS), converter o Desenho 2D em pavimento (retângulos na camada PILARES, linhas nas VIGAS, retângulos nas LAJES) e exportar a planta em DXF.
 Limites: aparar e estender só em linhas; canto só com raio 0; sem hachura, blocos, estilos de linha e cotas associativas; no pavimento só rotações de 90°.
 
-## Edifício: pavimento, perspectiva isométrica, soma de cargas e fundações
+## Edifício (pavimento tipo): perspectiva isométrica, soma de cargas e fundações
 Aba **Edifício**. Monte o pavimento tipo de duas formas, que se misturam: (1) **Gerar grade** com os vãos em x e em y (listas separadas por ';'), as seções padrão e,
 se quiser, alvenaria nas vigas do perímetro; (2) **desenhar na planta**: ferramentas Pilar (clique; encaixa em 5 cm ou no alinhamento de outro pilar), Viga (clique
 em dois pilares alinhados com x ou y), Laje (dois cantos opostos), Apagar e Selecionar. As abas Pilares/Vigas/Lajes são tabelas editáveis (inclusive a **divisa** do
@@ -65,7 +156,7 @@ solo) e a tampa (laje apoiada). A parede verifica a abertura de fissuras (ELS-W,
 sem empuxo de terra, sem cargas de vento ou sísmicas; escada de um lance biapoiado (sem lances em L/U nem escada em balanço).
 
 ## Fundações: corrida, bloco sobre estacas, associada, divisa e radier
-Cada tipo tem a sua aba (a aba **Sapata isolada** é a da fase anterior) e o menu **Fundações** gera a memória em PDF e a prancha A3 (DXF ou
+Cada tipo tem a sua aba (a **Sapata isolada** tem a sua, descrita acima) e o menu **Fundações** gera a memória em PDF e a prancha A3 (DXF ou
 PDF) de qualquer um; todos entram na **Lista de materiais**. Campos com "0 = automático" são dimensionados pelo programa (múltiplos de 5 cm).
 **Bloco sobre estacas:** você informa a carga admissível de cada estaca (do projeto de fundações ou do fabricante), o diâmetro e o tipo; o
 programa não calcula capacidade por SPT. **Radier:** o coeficiente de reação kv é dado seu (o padrão de 30 MN/m³ é só um exemplo). **Sapata de
@@ -79,13 +170,13 @@ camadas), numera as posições (N1, N2…) e monta o quadro de ferros; a lista s
 editável), concreto (m³) e fôrma (m²) de todos os elementos já calculados. No Excel os totais são fórmulas: ao editar um valor, a soma
 recalcula. Limites desta versão: estribos de viga com espaçamento único (o do maior cortante), sem decalagem nem cortes de armadura
 por diagrama, pilares sem grampos, lajes retangulares isoladas. Regras de ancoragem, ganchos e espaçamentos são de memória:
-confira em `docs/CONFERENCIA-NORMAS.md`.
+confira em `CONFERENCIA-NORMAS.md`.
 
 ## Módulos (abas)
 Planta/Diagramas (viga), Laje, Pilar, Pórtico, Aço, Madeira, Alvenaria, Fundações e 3D. Cada aba tem o botão de cálculo
 (F5 calcula a aba ativa) e gera a memória de cálculo em PDF pelo menu Relatório. Todos os módulos citam, em cada
 verificação, o item e a edição da norma; verificações marcadas "de memória" ou "formulação 2008/1997" devem ser
-conferidas contra o texto oficial (ver `docs/ledger.md`).
+conferidas contra o texto oficial (ver `CONFERENCIA-NORMAS.md`).
 
 ## 3D, IFC e DXF
 Aba 3D: marque os módulos e clique em "Montar cena do projeto". Exporte IFC4 (sólidos extrudados) e DXF (elevação,

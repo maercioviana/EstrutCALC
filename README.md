@@ -8,6 +8,30 @@ recursos de nenhum programa comercial.
 > por item, o que foi confirmado em fonte aberta, o que está escrito de memória e o que segue edição anterior (aço NBR 8800:2008
 > em vez da 2024; madeira com partes da NBR 7190:1997).
 
+**Baixar:** [instalador 0.2.0 para Windows](instalador/EstrutCALC-0.2.0-instalador.exe) (sem assinatura digital; confira o [SHA-256](instalador/SHA256.txt)) · [manual em PDF](docs/Manual_EstrutCALC.pdf)
+
+## Lançamento (tela inicial)
+
+O programa abre **em branco**. Dois caminhos:
+
+1. **Importar base** (DWG ou DXF): confirme a unidade, e se preciso use *Calibrar por dois pontos* ou *Alinhar*. Camadas podem ser desligadas
+   e a base esmaecida. DWG exige um conversor instalado (ODA File Converter ou CADCraft); nenhum é distribuído com o EstrutCALC.
+2. **Lançar do zero**: comece pela grade de eixos, escolhendo se os números vão nos eixos verticais e as letras nos horizontais, ou o
+   contrário, e informando os vãos (dá para pular e lançar sem grade).
+
+**Eixo pelo centro das paredes:** dois cliques sobre a planta; Ortogonal (F8) ligado cria eixo vertical ou horizontal, desligado liga os dois centros
+em qualquer ângulo. O **Guia passo a passo** (F1) é uma janela flutuante que conduz do arquivo novo à lista de materiais.
+
+Depois lance pilares, vigas (clicando os pilares em sequência) e lajes (dois cantos); copie pavimentos e ajuste cada um; **Verificar modelo**;
+**Calcular (F5)**. A memória em PDF está no menu *Lançamento*, e os elementos entram na lista de materiais. Roda do mouse: zoom; botão do meio:
+arrastar; F3: captura; F8: ortogonal.
+
+Limites do lançamento: vigas paralelas a x ou y e sempre entre dois pilares; lajes retangulares com viga nas quatro bordas; pilar de pavimento
+superior precisa continuar até o primeiro (sem viga de transição); sem momentos viga-pilar, vento nem γz. As normas seguem
+[docs/CONFERENCIA-NORMAS.md](docs/CONFERENCIA-NORMAS.md).
+
+As calculadoras abaixo abrem pelo menu **Cálculos avulsos**.
+
 ## O que faz
 
 | Aba | Conteúdo |
@@ -48,9 +72,10 @@ Executável: `dist\EstrutCALC\EstrutCALC.exe` (gerado por `build.ps1`, que tamb�
 
 Estrutura: `analysis/` (solvers, sem normas), `materials/` e `design/` (normas; cada verificação devolve um `Check` com fórmula,
 valores e item da norma), `core/` (modelos e orquestração), `io/` (projeto, IFC, DXF), `bridge/` (IngeTrazo), `report/` (PDF), `ui/`.
+Manual: `docs/manual.md` (PDF: `.venv\Scripts\python docs\gerar_manual.py`). Instalador: `instalador/estrutcalc.nsi`.
 Planos e decisões: `docs/superpowers/` e `docs/ledger.md`.
 
 ## Limites conhecidos
 
-Sem DWG nem leitura direta de SKP (o IngeTrazo abre SKP); pórtico regular em malha (nós e barras livres só pela API, mas pé-direito, seções, cargas e vento podem variar por pavimento); madeira: só serrada
+DWG só com conversor instalado; sem leitura direta de SKP (o IngeTrazo abre SKP); pórtico regular em malha (nós e barras livres só pela API, mas pé-direito, seções, cargas e vento podem variar por pavimento); madeira: só serrada
 retangular de dicotiledônea; alvenaria: sem grauteamento, abas e aberturas. Lista completa no `docs/ledger.md`.

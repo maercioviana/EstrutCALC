@@ -147,7 +147,7 @@ class PainelEdificio(QWidget):
 
     def __init__(self):
         super().__init__()
-        self.ed = pv.gerar_grade([5.0, 4.0], [4.0, 3.0], alvenaria_perimetro=False)
+        self.ed = pv.Edificio()                  # começa vazio: o usuário gera a grade ou desenha
         self.resultado = None
         self.ferramenta = "Selecionar"
         self.selecao: str | None = None
@@ -587,6 +587,8 @@ class PainelEdificio(QWidget):
 
     def redesenhar_iso(self) -> None:
         if not self.ed.pilares:
+            self.ax_iso.clear()
+            self.canvas_iso.draw_idle()
             return
         desenhar_isometrica(self.ax_iso, self.ed, self.resultado, self.campo_colorir.isChecked())
         self.canvas_iso.draw_idle()

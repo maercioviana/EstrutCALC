@@ -49,7 +49,7 @@ def test_calcular_desenha_e_exporta(janela, tmp_path):
 
 
 def test_f5_na_aba_fundacoes_calcula(janela):
-    janela.abas.setCurrentWidget(janela.painel_fundacoes)
+    janela.mostrar(janela.painel_fundacoes)
     janela.calcular()
     assert janela.ultimo_resultado_sapata is not None
 

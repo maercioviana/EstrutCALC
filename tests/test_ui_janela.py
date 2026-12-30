@@ -7,13 +7,14 @@ from PySide6.QtCore import Qt
 from estrutcalc.core.calculo import AVISO
 from estrutcalc.ui.janela import JanelaPrincipal
 
-MENUS = ["Arquivo", "Editar", "Modelo", "Cargas", "Calcular", "Resultados", "Relatório", "Fundações", "Escada e reservatório", "Edifício", "Desenho 2D", "Ver", "Ajuda"]
+MENUS = ["Arquivo", "Editar", "Lançamento", "Cálculos avulsos", "Modelo", "Cargas", "Calcular", "Resultados", "Relatório", "Fundações", "Escada e reservatório", "Edifício", "Desenho 2D", "Ver", "Ajuda"]
 
 
 @pytest.fixture
 def janela(qtbot):
     j = JanelaPrincipal(interativo=False)
     qtbot.addWidget(j)
+    j.mostrar(j.vista_planta)
     j.show()
     return j
 
@@ -101,7 +102,7 @@ def test_ferramentas_exclusivas(janela):
 
 
 def test_desenhar_apoio_atualiza_projeto_formulario_e_desfaz(janela):
-    janela.abas.setCurrentWidget(janela.vista_planta)
+    janela.mostrar(janela.vista_planta)
     janela.acao_ferramenta["articulado"].trigger()
     _clicar(janela, 2.5)
     assert len(janela.projeto.viga.apoios) == 3

@@ -85,6 +85,7 @@ class DetalhamentoMixin:
             saida += detalhar_portico(self.ultimo_resultado_portico)
         saida += self.elementos_fundacoes()
         saida += self.elementos_edificio()
+        saida += self.elementos_lancamento()
         return saida
 
     def exportar_materiais(self, caminho: str, formato: str, perda: float = PERDA_PADRAO) -> bool:
@@ -100,6 +101,8 @@ class DetalhamentoMixin:
             from estrutcalc.report.materiais_pdf import gerar_materiais_pdf
             gerar_materiais_pdf(lista, caminho)
         self.statusBar().showMessage(f"Lista de materiais gerada em {caminho}", 6000)
+        if self.resultado_lancamento is not None:
+            self.guia.marcar("materiais")
         return True
 
     def _dialogo_materiais(self, formato: str):

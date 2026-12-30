@@ -5,3 +5,9 @@ build/
 *.spec
 .superpowers/
 .pytest_cache/
+instalador/*.exe
+
+# Sincronização do Google Drive
+.tmp.drivedownload/
+.tmp.driveupload/
+desktop.ini

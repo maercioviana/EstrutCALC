@@ -4,13 +4,24 @@ from PySide6.QtWidgets import QApplication, QFileDialog
 
 from estrutcalc.core.desenho_pavimento import desenhar_isometrica, desenhar_planta
 from estrutcalc.core.edificio_calculo import calcular_edificio, elementos_detalhados
-from estrutcalc.core.pavimento import para_dict
 from estrutcalc.ui.painel_edificio import PainelEdificio
 
 
 def _desenho_memoria(fig, res) -> None:
-    desenhar_planta(fig.add_subplot(1, 2, 1), res.edificio)
-    desenhar_isometrica(fig.add_subplot(1, 2, 2, projection="3d"), res.edificio, res, True)
+    if _pavimentos_iguais(res):
+        desenhar_planta(fig.add_subplot(1, 2, 1), res.edificio)
+        desenhar_isometrica(fig.add_subplot(1, 2, 2, projection="3d"), res.edificio, res, True)
+        return
+    n = len(res.plantas)                        # pavimentos diferentes: uma planta de cada (a isométrica só vale para o pavimento tipo)
+    colunas = min(n, 3)
+    for i, planta in enumerate(res.plantas):
+        ax = fig.add_subplot((n + colunas - 1) // colunas, colunas, i + 1)
+        desenhar_planta(ax, planta)
+        ax.set_title(f"Pavimento {i + 1}", fontsize=8)
+
+
+def _pavimentos_iguais(res) -> bool:
+    return all((p.pilares, p.vigas, p.lajes) == (res.edificio.pilares, res.edificio.vigas, res.edificio.lajes) for p in res.plantas)
 
 
 class EdificioMixin:
@@ -59,8 +70,8 @@ class EdificioMixin:
             self.calcular_edificio_ui()
         return self.resultado_edificio
 
-    def gerar_relatorio_edificio(self, caminho: str) -> bool:
-        r = self._resultado_edificio_ou_calcula()
+    def gerar_relatorio_edificio(self, caminho: str, resultado=None) -> bool:
+        r = resultado or self._resultado_edificio_ou_calcula()
         if r is None:
             return False
         from estrutcalc.report.memoria import gerar_memoria_fundacao
@@ -70,6 +81,12 @@ class EdificioMixin:
                  "Cobertura: g / q (kN/m²)": f"{ed.g_cobertura:g} / {ed.q_cobertura:g}" if ed.cobertura else "sem cobertura diferenciada",
                  "Tensão admissível do solo (MPa)": ed.sigma_adm_MPa, "Estacas": f"sim, {ed.carga_adm_estaca:g} kN" if ed.usar_estacas else "não",
                  "fck (MPa) / classe": f"{ed.fck_MPa:g} / {ed.classe}", "Carga total aplicada g / q (kN)": f"{r.total_g:.0f} / {r.total_q:.0f}"}
+        if resultado is not None:                       # lançamento: cada pavimento tem os próprios dados
+            for chave in ("Pé-direito (m)", "Pilares / vigas / lajes por pavimento", "g adicional / q (kN/m²)", "Cobertura: g / q (kN/m²)"):
+                del dados[chave]
+            for i, p in enumerate(r.plantas, 1):
+                dados[f"Pavimento {i}"] = (f"pé-direito {p.pe_direito:g} m; {len(p.pilares)} pilares, {len(p.vigas)} vigas, {len(p.lajes)} lajes; "
+                                          f"g = {p.g_adicional:g}, q = {p.q:g} kN/m²")
         gerar_memoria_fundacao("edifício (pavimentos, cargas e fundações)", dados, r, caminho, _desenho_memoria, elementos_detalhados)
         self.statusBar().showMessage(f"Memória do edifício gerada em {caminho}", 6000)
         return True
@@ -110,8 +127,7 @@ class EdificioMixin:
         if dados:
             self.painel_edificio.de_dict(dados)
         else:
-            self.painel_edificio.escrever(Edificio(**{k: v for k, v in para_dict(Edificio()).items() if k not in ("pilares", "vigas", "lajes")}))
-            self.painel_edificio.gerar()
+            self.painel_edificio.escrever(Edificio())
 
     def edificio_limpar(self) -> None:
         self.resultado_edificio = None

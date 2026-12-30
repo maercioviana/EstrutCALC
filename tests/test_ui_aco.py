@@ -20,7 +20,7 @@ def janela(qtbot):
 
 
 def test_aba_aco_existe(janela):
-    assert "Aço" in [janela.abas.tabText(i) for i in range(janela.abas.count())]
+    assert "Aço" in list(janela.titulos_abas.values())
 
 
 def test_calcular_aco_preenche_resultados(janela):
@@ -31,7 +31,7 @@ def test_calcular_aco_preenche_resultados(janela):
 
 
 def test_f5_contextual_no_aco(janela):
-    janela.abas.setCurrentWidget(janela.painel_aco)
+    janela.mostrar(janela.painel_aco)
     janela.calcular()
     assert janela.ultimo_resultado_aco is not None
     assert janela.ultimo_resultado is None and janela.ultimo_resultado_portico is None

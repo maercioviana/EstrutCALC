@@ -136,3 +136,17 @@ Fase 7: Ruling: no pavimento do edifício os comandos CAD são ortogonais por co
 Fase 7: Ruling: mover/copiar/girar/espelhar uma viga atua nos seus dois pilares; copiar reaproveita pilares existentes no destino e ignora vigas e lajes duplicadas
 Fase 7: minor (deferred): hachuras, blocos e símbolos, tipos de linha e espessura, cotas alinhadas/angulares/de raio e associativas, aparar/estender para polilinhas e arcos, filete com raio, desfazer por comando agrupado, seleção por polígono, importar IFC/DWG, impressão em escala (layout) a partir do Desenho 2D
 
+Modernização etapas 0–3 (05/12/2026): tela em branco, base DWG/DXF, lançamento com eixos e pavimentos distintos (plano docs/superpowers/plans/2026-12-05-etapas-0-3.md)
+Modernização: Ruling: tela do lançamento em QGraphicsView; a aba Desenho 2D continua em matplotlib (lenta com base grande)
+Modernização: Ruling: calculadoras antigas abrem sob demanda (menu Cálculos avulsos); a aba Edifício começa vazia
+Modernização: Ruling: DWG por conversor externo já instalado (ODA ou cadcraft-cli); testado só com DWG gerado pelo próprio CADCraft, falta um DWG real do AutoCAD
+Modernização: Ruling: limite de 95 % de borda com viga para a laje e 5 cm de tolerância de alinhamento de pilar são critérios do construtor, não de norma
+Modernização: Ruling: nenhuma fórmula de norma foi alterada; dist\ não foi regerado; sem commit
+Modernização: minor (deferred): etapas 4–6 (pilares a partir da base, vista 3D, planta de formas, cálculo em segundo plano, motor, instalador)
+Modernização: suíte completa 735 passed, 1 xpassed; autoteste a partir do código OK
+Modernização: DWG real do usuário (R14, só linhas, sem unidade declarada) convertido pelo CADCraft e importado: aviso de unidade, metro conferido pela espessura das paredes; fidelidade visual a confirmar pelo usuário
+
+Versão 0.2.0 (30/12/2026): eixos pelo centro das paredes (ortogonais ou livres), guia flutuante, manual em PDF e instalador (desenho docs/superpowers/specs/2026-12-30-eixos-por-parede-e-guia-design.md)
+0.2.0: Ruling: parede = par de linhas paralelas (até ~1°) de 5 a 40 cm em volta do clique; limites são critério do construtor, não de norma
+0.2.0: Ruling: guia escrito do zero (o do EletricaBIM é GPL); marcas manuais do guia não são gravadas no .ecalc
+0.2.0: minor (deferred): vigas inclinadas no cálculo, paredes curvas, detecção de todos os eixos de uma vez

@@ -42,6 +42,7 @@ from estrutcalc.ui.janela_detalhamento import DetalhamentoMixin
 from estrutcalc.ui.janela_cad import CadMixin
 from estrutcalc.ui.janela_edificio import EdificioMixin
 from estrutcalc.ui.janela_fundacoes import FundacoesMixin
+from estrutcalc.ui.janela_lancamento import LancamentoMixin
 from estrutcalc.ui.painel_madeira import PainelMadeira
 from estrutcalc.ui.painel_pilar import PainelPilar
 from estrutcalc.ui.painel_portico import PainelPortico
@@ -71,7 +72,7 @@ def _spin(minimo, maximo, valor, casas=2, passo=1.0):
     return s
 
 
-class JanelaPrincipal(CadMixin, EdificioMixin, FundacoesMixin, DetalhamentoMixin, QMainWindow):
+class JanelaPrincipal(LancamentoMixin, CadMixin, EdificioMixin, FundacoesMixin, DetalhamentoMixin, QMainWindow):
     def __init__(self, interativo: bool = True):
         super().__init__()
         self.interativo = interativo
@@ -99,16 +100,28 @@ class JanelaPrincipal(CadMixin, EdificioMixin, FundacoesMixin, DetalhamentoMixin
         self._criar_propriedades()
         self._criar_arvore()
         self._criar_resultados()
+        self._criar_guia()
         self._criar_acoes_e_menus()
         self.rotulo_aviso = QLabel(AVISO)
         self.statusBar().addPermanentWidget(self.rotulo_aviso)
         self.escrever_formulario(self.projeto)
         self.definir_tema("claro")
         self._redesenhar_planta()
+        self.painel_resultados.textChanged.connect(self.dock_resultados.show)
+        self.dock_resultados.hide()
+        self.abas.currentChanged.connect(self._ajustar_barras)
+        self._ajustar_barras()
+
+    def _ajustar_barras(self, *_):
+        """Árvore, propriedades e ferramentas da viga contínua só aparecem nas abas dela."""
+        da_viga = self.abas.currentWidget() in (self.vista_planta, self.vista_diagramas)
+        for w in (self.dock_propriedades, self.dock_arvore, *self.barras_viga):
+            w.setVisible(da_viga)
 
     # ---------- construção ----------
     def _criar_central(self):
         self.abas = QTabWidget()
+        self._criar_aba_lancamento()
         self.vista_planta = VistaPlanta()
         self.vista_diagramas = VistaDiagramas()
         self.vista_planta.viga_alterada.connect(self._ao_viga_alterada)
@@ -155,6 +168,7 @@ class JanelaPrincipal(CadMixin, EdificioMixin, FundacoesMixin, DetalhamentoMixin
         self.painel_3d.enviar_viga_pedido.connect(self.enviar_viga_ao_modulo)
         self.painel_3d.enviar_pilar_pedido.connect(self.enviar_pilar_ao_modulo)
         self.abas.addTab(self.painel_3d, "3D")
+        self._recolher_abas()
         self.setCentralWidget(self.abas)
 
     def _criar_propriedades(self):
@@ -219,6 +233,7 @@ class JanelaPrincipal(CadMixin, EdificioMixin, FundacoesMixin, DetalhamentoMixin
         dock = QDockWidget("Árvore do projeto", self)
         dock.setWidget(self.arvore)
         self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, dock)
+        self.dock_arvore = dock
 
     def _criar_resultados(self):
         self.painel_resultados = QTextBrowser()
@@ -247,11 +262,8 @@ class JanelaPrincipal(CadMixin, EdificioMixin, FundacoesMixin, DetalhamentoMixin
         exp_ifc = A("Exportar IFC…", None, None, self._dialogo_exportar_ifc)
         exp_dxf = A("Exportar DXF (elevação)…", None, None, lambda: self._dialogo_exportar_dxf("elevacao"))
         sair = A("Sair", None, "Ctrl+Q", self.close)
-        desfazer = self.pilha_desfazer.createUndoAction(self, "Desfazer")
-        desfazer.setShortcut(QKeySequence("Ctrl+Z"))
-        refazer = self.pilha_desfazer.createRedoAction(self, "Refazer")
-        refazer.setShortcut(QKeySequence("Ctrl+Y"))
-        self._acoes_icone += [(desfazer, "desfazer"), (refazer, "refazer")]
+        desfazer = A("Desfazer", "desfazer", "Ctrl+Z", self.desfazer)
+        refazer = A("Refazer", "refazer", "Ctrl+Y", self.refazer)
         rotulos = {"selecionar": ("Selecionar", "selecionar"), "viga": ("Desenhar viga", "viga"),
                    "articulado": ("Apoio articulado", "apoio"), "engaste": ("Engaste", "engaste"),
                    "pontual": ("Carga pontual", "pontual"), "distribuida": ("Carga distribuída", "carga"),
@@ -269,8 +281,8 @@ class JanelaPrincipal(CadMixin, EdificioMixin, FundacoesMixin, DetalhamentoMixin
         self.acao_ferramenta["selecionar"].setChecked(True)
         T = self.acao_ferramenta
         calc = A("Calcular", "calcular", "F5", self.calcular)
-        diag = A("Mostrar diagramas", "grafico", None, lambda: self.abas.setCurrentWidget(self.vista_diagramas))
-        plan = A("Mostrar planta", "zoom", None, lambda: self.abas.setCurrentWidget(self.vista_planta))
+        diag = A("Mostrar diagramas", "grafico", None, lambda: self.mostrar(self.vista_diagramas))
+        plan = A("Mostrar planta", "zoom", None, lambda: self.mostrar(self.vista_planta))
         verif = A("Mostrar verificações", None, None, lambda: self.dock_resultados.show())
         pdf = A("Gerar memória de cálculo (PDF)…", "pdf", "Ctrl+P", self._dialogo_relatorio)
         pdf_laje = A("Memória de cálculo da laje (PDF)…", "pdf", None, self._dialogo_relatorio_laje)
@@ -303,6 +315,8 @@ class JanelaPrincipal(CadMixin, EdificioMixin, FundacoesMixin, DetalhamentoMixin
 
         menu("Arquivo", [novo, abrir_a, salvar_a, None, imp_ifc, imp_dxf, exp_ifc, exp_dxf, None, sair])
         menu("Editar", [desfazer, refazer])
+        menu("Lançamento", self.acoes_lancamento(A))
+        menu("Cálculos avulsos", self.acoes_avulsos(A))
         menu("Modelo", [T["selecionar"], T["viga"], T["articulado"], T["engaste"], T["apagar"]])
         menu("Cargas", [T["pontual"], T["distribuida"]])
         menu("Calcular", [calc])
@@ -313,7 +327,8 @@ class JanelaPrincipal(CadMixin, EdificioMixin, FundacoesMixin, DetalhamentoMixin
         menu("Edifício", self.acoes_edificio(A))
         menu("Desenho 2D", self.acoes_desenho(A))
         menu("Ver", [claro, escuro])
-        menu("Ajuda", [sobre])
+        menu("Ajuda", [self.acao_guia(), sobre])
+        self.barras_viga = []
         for nome, acoes in (("Arquivo", [novo, abrir_a, salvar_a]), ("Desenho", [T[n] for n in FERRAMENTAS]),
                             ("Cálculo", [calc, pdf]), ("Edição", [desfazer, refazer]), ("Vista", [plan, diag])):
             tb = QToolBar(nome)
@@ -321,6 +336,8 @@ class JanelaPrincipal(CadMixin, EdificioMixin, FundacoesMixin, DetalhamentoMixin
             for a in acoes:
                 tb.addAction(a)
             self.addToolBar(tb)
+            if nome in ("Desenho", "Vista"):
+                self.barras_viga.append(tb)
         opc = QToolBar("Opções da ferramenta")
         self.campo_valor_desenho = _spin(0, 10000, 10, 2)
         self.rotulo_unidade_desenho = QLabel(" kN/m ")
@@ -331,9 +348,22 @@ class JanelaPrincipal(CadMixin, EdificioMixin, FundacoesMixin, DetalhamentoMixin
         opc.addWidget(self.rotulo_unidade_desenho)
         opc.addWidget(self.combo_tipo_carga)
         self.addToolBar(opc)
+        self.barras_viga.append(opc)
         self.campo_valor_desenho.valueChanged.connect(self._sincronizar_opcoes_desenho)
         self.combo_tipo_carga.currentIndexChanged.connect(self._sincronizar_opcoes_desenho)
         self._sincronizar_opcoes_desenho()
+
+    def desfazer(self):
+        if self.abas.currentWidget() is self.painel_lancamento:
+            self.painel_lancamento.desfazer()
+        else:
+            self.pilha_desfazer.undo()
+
+    def refazer(self):
+        if self.abas.currentWidget() is self.painel_lancamento:
+            self.painel_lancamento.refazer()
+        else:
+            self.pilha_desfazer.redo()
 
     def _sincronizar_opcoes_desenho(self, *_):
         self.vista_planta.valor = self.campo_valor_desenho.value()
@@ -342,7 +372,7 @@ class JanelaPrincipal(CadMixin, EdificioMixin, FundacoesMixin, DetalhamentoMixin
     def definir_ferramenta(self, nome: str):
         self.vista_planta.ferramenta = nome
         self.rotulo_unidade_desenho.setText(" kN " if nome == "pontual" else " kN/m ")
-        self.abas.setCurrentWidget(self.vista_planta)
+        self.mostrar(self.vista_planta)
 
     def _ao_viga_alterada(self, viga):
         novo = replace(self.projeto, viga=viga)
@@ -620,7 +650,7 @@ class JanelaPrincipal(CadMixin, EdificioMixin, FundacoesMixin, DetalhamentoMixin
             self.mostrar_erro(str(e))
             return
         self._definir_cena(cena, avisos)
-        self.abas.setCurrentWidget(self.painel_3d)
+        self.mostrar(self.painel_3d)
 
     def importar_dxf(self, caminho: str):
         try:
@@ -630,7 +660,7 @@ class JanelaPrincipal(CadMixin, EdificioMixin, FundacoesMixin, DetalhamentoMixin
             self.mostrar_erro(str(e))
             return
         self._definir_cena(cena, avisos)
-        self.abas.setCurrentWidget(self.painel_3d)
+        self.mostrar(self.painel_3d)
 
     def _cena_para_exportar(self) -> list | None:
         if not self.cena:
@@ -735,7 +765,7 @@ class JanelaPrincipal(CadMixin, EdificioMixin, FundacoesMixin, DetalhamentoMixin
         self.campo_b.setValue(round(v.secao[0] * 100, 1))
         self.campo_h.setValue(round(v.secao[1] * 100, 1))
         self._confirmar_edicao()
-        self.abas.setCurrentWidget(self.vista_planta)
+        self.mostrar(self.vista_planta)
         self.statusBar().showMessage(f"Viga {nome} enviada ao módulo Viga (cargas características equivalentes "
                                      "uniformes, com peso próprio).", 8000)
 
@@ -754,7 +784,7 @@ class JanelaPrincipal(CadMixin, EdificioMixin, FundacoesMixin, DetalhamentoMixin
         pp.campo_nk.setValue(round(x.ng + x.nq, 1))
         for campo in (pp.campo_ma_h, pp.campo_mb_h, pp.campo_ma_b, pp.campo_mb_b):
             campo.setValue(0.0)
-        self.abas.setCurrentWidget(pp)
+        self.mostrar(pp)
         self.statusBar().showMessage(f"Pilar {nome} enviado ao módulo Pilar (Nk = g + q; momentos zerados).", 8000)
 
     def capturar_ingetrazo(self):
@@ -882,6 +912,8 @@ class JanelaPrincipal(CadMixin, EdificioMixin, FundacoesMixin, DetalhamentoMixin
             self.exportar_prancha_sapata_pdf(c)
 
     def calcular(self):
+        if self.abas.currentWidget() is self.painel_lancamento:
+            return self.calcular_lancamento()
         if self.abas.currentWidget() is self.painel_edificio:
             return self.calcular_edificio_ui()
         if self.abas.currentWidget() is self.painel_desenho:
@@ -917,6 +949,13 @@ class JanelaPrincipal(CadMixin, EdificioMixin, FundacoesMixin, DetalhamentoMixin
         self.statusBar().showMessage("Cálculo concluído.", 4000)
 
     def novo_projeto(self):
+        if not self.pode_descartar():
+            return
+        self.painel_lancamento.de_dict(None)
+        self.resultado_lancamento = None
+        self.painel_resultados.clear()
+        self.fechar_avulsas()
+        self.dock_resultados.hide()
         self.caminho_atual = None
         self.pilha_desfazer.clear()
         self.ultimo_resultado = None
@@ -938,6 +977,7 @@ class JanelaPrincipal(CadMixin, EdificioMixin, FundacoesMixin, DetalhamentoMixin
         self.edificio_limpar()
         self.desenho_de_dict(None)
         self._aplicar(projeto_padrao())
+        self.guia.reiniciar()
 
     def salvar_projeto(self, caminho: str):
         if not self._confirmar_edicao():
@@ -948,19 +988,27 @@ class JanelaPrincipal(CadMixin, EdificioMixin, FundacoesMixin, DetalhamentoMixin
                                   barra_madeira=self.painel_madeira.para_dict(),
                                   parede_alvenaria=self.painel_alvenaria.para_dict(),
                                   sapata=self.painel_fundacoes.para_dict(), fundacoes=self.fundacoes_para_dict(),
-                                  edificio=self.edificio_para_dict(), desenho2d=self.desenho_para_dict()), caminho)
+                                  edificio=self.edificio_para_dict(), desenho2d=self.desenho_para_dict(),
+                                  modelo=self.painel_lancamento.para_dict()), caminho)
         except ErroProjeto as e:
             self.mostrar_erro(str(e))
             return
         self.caminho_atual = caminho
+        self.painel_lancamento.alterado = False
+        self.guia.agendar()
         self.statusBar().showMessage(f"Projeto salvo em {caminho}", 4000)
 
     def abrir_projeto(self, caminho: str):
+        if not self.pode_descartar():
+            return
         try:
             p = abrir(caminho)
-        except ErroProjeto as e:
+            self.painel_lancamento.de_dict(p.modelo)
+        except (ErroProjeto, ValueError) as e:
             self.mostrar_erro(str(e))
             return
+        self.resultado_lancamento = None
+        self.fechar_avulsas()
         self.caminho_atual = caminho
         self.pilha_desfazer.clear()
         self.ultimo_resultado = None
@@ -976,7 +1024,7 @@ class JanelaPrincipal(CadMixin, EdificioMixin, FundacoesMixin, DetalhamentoMixin
         laje, pilar, portico, aco, madeira = p.laje, p.pilar, p.portico, p.barra_aco, p.barra_madeira
         alvenaria, sapata, fundacoes, edificio, desenho2d = p.parede_alvenaria, p.sapata, p.fundacoes, p.edificio, p.desenho2d
         p = replace(p, laje=None, pilar=None, portico=None, barra_aco=None, barra_madeira=None,
-                    parede_alvenaria=None, sapata=None, fundacoes=None, edificio=None, desenho2d=None)
+                    parede_alvenaria=None, sapata=None, fundacoes=None, edificio=None, desenho2d=None, modelo=None)
         self._aplicar(p)
         if laje:
             self.painel_laje.de_dict(laje)
@@ -999,6 +1047,13 @@ class JanelaPrincipal(CadMixin, EdificioMixin, FundacoesMixin, DetalhamentoMixin
         self.resultado_edificio = None
         self.edificio_de_dict(edificio)
         self.desenho_de_dict(desenho2d)
+        if self.painel_lancamento.para_dict() is None:          # projeto de versão anterior ou só com cálculos avulsos
+            if edificio and edificio.get("pilares"):
+                self.mostrar(self.painel_edificio)
+            self.mostrar(self.vista_planta)
+        else:
+            self.mostrar(self.painel_lancamento)
+        self.guia.reiniciar()
 
     def gerar_relatorio(self, caminho: str):
         if self.ultimo_resultado is None:
@@ -1028,7 +1083,7 @@ class JanelaPrincipal(CadMixin, EdificioMixin, FundacoesMixin, DetalhamentoMixin
             self.gerar_relatorio(c)
 
     def _sobre(self):
-        QMessageBox.information(self, "EstrutCALC", "EstrutCALC 0.1 — software livre (MIT).\n\n" + AVISO)
+        QMessageBox.information(self, "EstrutCALC", "EstrutCALC 0.2.0 — software livre (MIT).\n\n" + AVISO)
 
     def _ao_clicar_arvore(self, item, _col=0):
         alvo = {"Viga": self.campo_vaos, "Cargas": self.campo_g, "Materiais": self.campo_fck}.get(item.text(0))

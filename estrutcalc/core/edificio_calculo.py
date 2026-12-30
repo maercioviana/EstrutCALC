@@ -1,6 +1,6 @@
 """Cálculo do edifício: descida de cargas pavimento a pavimento, dimensionamento de vigas, pilares e lajes de cada pavimento e fundações sugeridas."""
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from estrutcalc.core.calculo import COBRIMENTO_CM, calcular_projeto, d_estimado, viga_de_vaos
 from estrutcalc.core.calculo_laje import calcular_laje
@@ -42,6 +42,7 @@ class ResultadoEdificio:
     total_g: float
     total_q: float
     checks_por_grupo: dict = field(default_factory=dict)
+    plantas: list = field(default_factory=list)      # pavimento (pv.Edificio) de cada nível, do 1º ao último
 
     @property
     def ok(self) -> bool:
@@ -121,15 +122,23 @@ def _calc_laje(ed: Edificio, k: int, l_) -> ElementoCalc:
                         f"{l_.x1 - l_.x0:g}×{l_.y1 - l_.y0:g} m, h = {l_.h * 100:g} cm", r)
 
 
-def calcular_edificio(ed: Edificio) -> ResultadoEdificio:
-    validar(ed)
-    n = ed.n_pavimentos
+def calcular_edificio(ed: Edificio, plantas: list | None = None) -> ResultadoEdificio:
+    """`plantas`: um pv.Edificio por pavimento (do 1º ao último); sem ele, o pavimento tipo `ed` se repete `n_pavimentos` vezes.
+    Pilares de mesmo nome em pavimentos diferentes são o mesmo pilar; as fundações usam as posições do 1º pavimento."""
+    if plantas:
+        plantas = [replace(p, n_pavimentos=len(plantas), cobertura=False) for p in plantas]
+        ed = plantas[0]
+    else:
+        validar(ed)
+        plantas = [ed] * ed.n_pavimentos
+    n = len(plantas)
     cargas, cache = [], {}
-    for k in range(1, n + 1):
-        par = _parametros(ed, k)
-        chave = (par.g_adicional, par.q)
+    for k, planta in enumerate(plantas, 1):
+        validar(planta)
+        par = _parametros(planta, k)
+        chave = (id(planta), par.g_adicional, par.q)
         if chave not in cache:
-            cache[chave] = descer_cargas(caixas_pavimento(ed), par)
+            cache[chave] = descer_cargas(caixas_pavimento(planta), par)
         cargas.append(cache[chave])
     avisos = list(dict.fromkeys(a for r in cargas for a in r.avisos))
     acum = [dict() for _ in range(n + 2)]            # o pilar do pavimento j carrega os pavimentos j..n
@@ -137,12 +146,13 @@ def calcular_edificio(ed: Edificio) -> ResultadoEdificio:
         for cp in cargas[k - 1].pilares:
             ng0, nq0 = acum[k + 1].get(cp.nome, (0.0, 0.0))
             acum[k][cp.nome] = (ng0 + cp.ng, nq0 + cp.nq)
-    pil = {p.nome: p for p in ed.pilares}
     elementos = []
-    for k in range(1, n + 1):
-        elementos += [_calc_viga(ed, k, v) for v in cargas[k - 1].vigas]
-        elementos += [_calc_pilar(ed, k, nome, pil[nome], *acum[k][nome]) for nome in sorted(acum[k]) if nome in pil]
-        elementos += [_calc_laje(ed, k, l_) for l_ in ed.lajes]
+    for k, planta in enumerate(plantas, 1):
+        pil = {p.nome: p for p in planta.pilares}
+        elementos += [_calc_viga(planta, k, v) for v in cargas[k - 1].vigas]
+        elementos += [_calc_pilar(planta, k, nome, pil[nome], *acum[k][nome]) for nome in sorted(acum[k]) if nome in pil]
+        elementos += [_calc_laje(planta, k, l_) for l_ in planta.lajes]
+    pil = {p.nome: p for p in ed.pilares}
     base = {nome: v for nome, v in acum[1].items() if nome in pil}
     base_n = {nome: (ng + nq) * 1e3 for nome, (ng, nq) in base.items()}
     fundacoes = sugerir_fundacoes(ed, base_n) if base_n else []
@@ -164,7 +174,7 @@ def calcular_edificio(ed: Edificio) -> ResultadoEdificio:
                                                         "" if e.ok else (e.erro or "não atende a todas as verificações")) for e in els]
     g["Fundações sugeridas"] = [Check(f"{f.tipo}: {', '.join(f.pilares)}", f.descricao, {"carga [kN]": f.carga_total / 1e3}, f.carga_total / 1e3, "kN",
                                       "módulo de fundação", f.ok, f.obs) for f in fundacoes]
-    return ResultadoEdificio(ed, cargas, base, elementos, fundacoes, avisos, total_g, total_q, g)
+    return ResultadoEdificio(ed, cargas, base, elementos, fundacoes, avisos, total_g, total_q, g, plantas)
 
 
 def elementos_detalhados(res: ResultadoEdificio) -> list[ElementoDetalhado]:

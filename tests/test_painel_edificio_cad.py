@@ -13,6 +13,7 @@ def pan(qtbot):
     qtbot.addWidget(p)
     p.resize(1200, 800)
     p.show()
+    p.gerar()                                                         # o painel abre em branco: grade 3×3 como ponto de partida
     p.campo_vaos_x.setText("5")
     p.campo_vaos_y.setText("4")
     p.gerar()                                                         # uma baia: 4 pilares, 4 vigas, 1 laje

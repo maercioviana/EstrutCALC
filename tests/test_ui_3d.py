@@ -15,7 +15,7 @@ def janela(qtbot):
 
 
 def test_aba_3d_existe_e_comeca_vazia(janela):
-    assert "3D" in [janela.abas.tabText(i) for i in range(janela.abas.count())]
+    assert "3D" in list(janela.titulos_abas.values())
     assert janela.cena == []
 
 

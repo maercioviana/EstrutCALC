@@ -20,7 +20,7 @@ def janela(qtbot):
 
 
 def test_aba_alvenaria_existe(janela):
-    assert "Alvenaria" in [janela.abas.tabText(i) for i in range(janela.abas.count())]
+    assert "Alvenaria" in list(janela.titulos_abas.values())
 
 
 def test_calcular_alvenaria_mostra_etiquetas(janela):
@@ -31,7 +31,7 @@ def test_calcular_alvenaria_mostra_etiquetas(janela):
 
 
 def test_f5_contextual_na_alvenaria(janela):
-    janela.abas.setCurrentWidget(janela.painel_alvenaria)
+    janela.mostrar(janela.painel_alvenaria)
     janela.calcular()
     assert janela.ultimo_resultado_alvenaria is not None and janela.ultimo_resultado_madeira is None
 

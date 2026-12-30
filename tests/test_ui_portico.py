@@ -20,7 +20,7 @@ def janela(qtbot):
 
 
 def test_aba_portico_existe(janela):
-    assert "Pórtico" in [janela.abas.tabText(i) for i in range(janela.abas.count())]
+    assert "Pórtico" in list(janela.titulos_abas.values())
 
 
 def test_calcular_portico_preenche_resultados(janela):
@@ -31,7 +31,7 @@ def test_calcular_portico_preenche_resultados(janela):
 
 
 def test_f5_contextual_no_portico(janela):
-    janela.abas.setCurrentWidget(janela.painel_portico)
+    janela.mostrar(janela.painel_portico)
     janela.calcular()
     assert janela.ultimo_resultado_portico is not None
     assert janela.ultimo_resultado is None and janela.ultimo_resultado_pilar is None

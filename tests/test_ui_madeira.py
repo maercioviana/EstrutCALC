@@ -20,7 +20,7 @@ def janela(qtbot):
 
 
 def test_aba_madeira_existe(janela):
-    assert "Madeira" in [janela.abas.tabText(i) for i in range(janela.abas.count())]
+    assert "Madeira" in list(janela.titulos_abas.values())
 
 
 def test_calcular_madeira_mostra_edicao_de_origem(janela):
@@ -31,7 +31,7 @@ def test_calcular_madeira_mostra_edicao_de_origem(janela):
 
 
 def test_f5_contextual_na_madeira(janela):
-    janela.abas.setCurrentWidget(janela.painel_madeira)
+    janela.mostrar(janela.painel_madeira)
     janela.calcular()
     assert janela.ultimo_resultado_madeira is not None and janela.ultimo_resultado_aco is None
 

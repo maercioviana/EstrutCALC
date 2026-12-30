@@ -1,5 +1,6 @@
 """Arquivo de projeto .ecalc (JSON versionado)."""
 import json
+import os
 from dataclasses import asdict, dataclass
 
 from estrutcalc.core.viga import Apoio, CargaDistribuida, CargaPontual, Viga
@@ -30,14 +31,19 @@ class Projeto:
     fundacoes: dict | None = None  # corrida, bloco, associada, divisa e radier (opcional)
     edificio: dict | None = None  # pavimento tipo, pavimentos, solo (opcional)
     desenho2d: dict | None = None  # desenho 2D livre estilo CAD (opcional)
+    modelo: dict | None = None  # lançamento estrutural: eixos, pavimentos e base DWG/DXF (opcional)
 
 
 def salvar(projeto: Projeto, caminho: str) -> None:
     dados = {"versao": VERSAO, **asdict(projeto)}
-    try:
-        with open(caminho, "w", encoding="utf-8") as f:
+    temp = f"{caminho}.tmp"
+    try:                                    # grava ao lado e troca: uma falha no meio não destrói o arquivo anterior
+        with open(temp, "w", encoding="utf-8") as f:
             json.dump(dados, f, ensure_ascii=False, indent=2)
-    except OSError as e:
+        os.replace(temp, caminho)
+    except (OSError, TypeError, ValueError) as e:
+        if os.path.exists(temp):
+            os.remove(temp)
         raise ErroProjeto(f"Não foi possível salvar o arquivo: {e}") from e
 
 
@@ -59,6 +65,6 @@ def abrir(caminho: str) -> Projeto:
                     [CargaPontual(**c) for c in v["pontuais"]])
         return Projeto(dados["nome"], viga, dados["secao"], dados["fck_MPa"], dados["aco"],
                        dados["cargas_g"], dados["cargas_q"], dados.get("laje"), dados.get("pilar"), dados.get("portico"), dados.get("barra_aco"),
-                       dados.get("barra_madeira"), dados.get("parede_alvenaria"), dados.get("sapata"), dados.get("fundacoes"), dados.get("edificio"), dados.get("desenho2d"))
+                       dados.get("barra_madeira"), dados.get("parede_alvenaria"), dados.get("sapata"), dados.get("fundacoes"), dados.get("edificio"), dados.get("desenho2d"), dados.get("modelo"))
     except (KeyError, TypeError) as e:
         raise ErroProjeto("O arquivo de projeto está incompleto ou danificado.") from e

@@ -12,6 +12,7 @@ from estrutcalc.ui.painel_edificio import PainelEdificio
 def pan(qtbot):
     p = PainelEdificio()
     qtbot.addWidget(p)
+    p.gerar()                                       # o programa abre em branco; estes testes partem de uma grade
     return p
 
 
